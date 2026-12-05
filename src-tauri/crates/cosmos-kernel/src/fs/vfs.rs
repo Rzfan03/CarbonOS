@@ -105,6 +105,7 @@ impl Vfs {
             "/home/cosmos/downloads",
             "/home/cosmos/projects",
             "/apps",
+            "/usr/share/cosmos",
         ] {
             let path = self.host(dir)?;
             fs::create_dir_all(&path).map_err(|error| KernelError::io(&path, error))?;
@@ -113,6 +114,14 @@ impl Vfs {
         self.write_if_missing(
             "/etc/motd",
             "Cosmos 0.1.0 \"Aster\"\nA small, deliberate operating environment.\n\nType `help` to see the command map. Start with `atlas search`.\n",
+        )?;
+        self.write_if_missing(
+            "/etc/os-release",
+            "NAME=\"Cosmos\"\nPRETTY_NAME=\"Cosmos 0.1.0 \\\"Aster\\\"\"\nID=cosmos\nVERSION=0.1.0\nVERSION_CODENAME=Aster\nHOME_URL=\"https://cosmos.local\"\nLOGO=cosmos\n",
+        )?;
+        self.write_if_missing(
+            "/usr/share/cosmos/logo.txt",
+            "    .-~~~-.\n .'  .-.  '.\n/   ( @ )   \\\n|     '-'     |\n \\           /\n  '.       .'\n    '-...-'\n",
         )?;
         self.write_if_missing(
             "/home/cosmos/welcome.md",

@@ -1,5 +1,6 @@
 import { For, Show, createSignal, onCleanup, onMount } from "solid-js";
 import { kernel } from "../lib/bridge";
+import { kernelVariantLabel, readKernelVariant } from "../lib/kernelVariant";
 import type { InitLog, RunMode, Spacenite } from "../init/spacenite";
 
 interface BootScreenProps {
@@ -66,8 +67,10 @@ export function BootScreen(props: BootScreenProps) {
       try {
         const app = await kernel.appInfo();
         if (cancelled) return;
+        const variant = await readKernelVariant();
+        const variantLabel = variant ? kernelVariantLabel(variant) : null;
         push(
-          `Cosmos ${app.appVersion} "Aster" — cosmos-kernel ${app.kernelVersion} (${app.platform}/${app.arch})`,
+          `Cosmos ${app.appVersion} "Aster" — cosmos-kernel ${app.kernelVersion}${variantLabel ? ` (${variantLabel})` : ""} (${app.platform}/${app.arch})`,
         );
       } catch (error) {
         if (cancelled) return;

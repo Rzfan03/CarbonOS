@@ -1,6 +1,13 @@
 import { kernel } from "../../lib/bridge";
+import {
+  isKernelVariant,
+  KERNEL_PREF_PATH,
+  KERNEL_VARIANTS,
+  readKernelVariant,
+} from "../../lib/kernelVariant";
 import { duration, timestamp } from "../../lib/format";
 import { CommandError, type CommandSpec } from "../types";
+import { COSMOS_LOGO_PADDED } from "../../lib/logo";
 import { humanBytes, parseArgs, parseCount, requireArgs, resolve, table } from "./util";
 
 function bar(percent: number, width = 18): string {
@@ -9,13 +16,9 @@ function bar(percent: number, width = 18): string {
   return `[${"█".repeat(filled)}${"░".repeat(width - filled)}] ${clamped.toFixed(1).padStart(5)}%`;
 }
 
-const BANNER = [
-  "        .-.",
-  "   .-'   '-.    COSMOS",
-  "  (  o   o  )   a small, deliberate system",
-  "   '-.   .-'",
-  "        '-'",
-];
+const BANNER = COSMOS_LOGO_PADDED.map((line, index) =>
+  index === 1 ? `${line}  COSMOS` : index === 2 ? `${line}  a small, deliberate system` : line,
+);
 
 async function atlasInstalledCount(): Promise<number> {
   if (!(await kernel.exists("/var/atlas/db/installed.json"))) return 0;
@@ -31,9 +34,10 @@ async function atlasInstalledCount(): Promise<number> {
 
 function bannerLines(fields: Array<[string, string]>): string {
   const lines = BANNER.slice();
+  const bannerWidth = Math.max(...BANNER.map((line) => line.length));
   const width = Math.max(...fields.map(([key]) => key.length));
   fields.forEach(([key, value], index) => {
-    const banner = BANNER[index] ?? " ".repeat(16);
+    const banner = (BANNER[index] ?? "").padEnd(bannerWidth);
     lines[index] = `${banner}   ${key.padEnd(width)}  ${value}`;
   });
   return lines.join("\n");
@@ -87,6 +91,7 @@ export const DEFAULT_FASTFETCH_CONFIG = `{
 interface FastfetchConfig {
   separator: string;
   keyWidth: number | null;
+  logo: boolean;
   modules: Array<{ type: string; key?: string }>;
 }
 
@@ -128,6 +133,7 @@ function stripJsonComments(text: string): string {
 function parseFastfetchConfig(text: string): FastfetchConfig | null {
   try {
     const raw = JSON.parse(stripJsonComments(text)) as {
+      logo?: unknown;
       display?: { separator?: unknown; key?: { width?: unknown } };
       modules?: unknown[];
     };
@@ -147,6 +153,7 @@ function parseFastfetchConfig(text: string): FastfetchConfig | null {
     return {
       separator: typeof raw.display?.separator === "string" ? raw.display.separator : ": ",
       keyWidth: typeof width === "number" ? width : null,
+      logo: raw.logo !== undefined && raw.logo !== null && raw.logo !== false,
       modules,
     };
   } catch {
@@ -237,7 +244,8 @@ export const sysCommands: CommandSpec[] = [
         snapshot.network.find((iface) => iface.name !== "lo" && iface.ipv4.length > 0) ??
         snapshot.network[0];
       const osValue = `Cosmos ${app.appVersion} "Aster"`;
-      const kernelValue = `cosmos-kernel ${app.kernelVersion}`;
+      const variant = await readKernelVariant();
+      const kernelValue = `cosmos-kernel ${app.kernelVersion}${variant && variant !== "vanilla" ? ` (${variant})` : ""}`;
       const netValue = net ? `${net.name} ${net.ipv4[0] ?? net.mac ?? net.state}` : "—";
 
       const config = await loadFastfetchConfig();
@@ -287,7 +295,18 @@ export const sysCommands: CommandSpec[] = [
           lines.push(`${config.keyWidth ? key.padEnd(config.keyWidth) : key}${config.separator}${value}`);
         }
         if (lines.length > 0) {
-          ctx.write(lines.join("\n"));
+          if (config.logo) {
+            const logoWidth = Math.max(...COSMOS_LOGO_PADDED.map((line) => line.length));
+            const merged: string[] = [];
+            const count = Math.max(COSMOS_LOGO_PADDED.length, lines.length);
+            for (let i = 0; i < count; i += 1) {
+              const logoPart = (COSMOS_LOGO_PADDED[i] ?? "").padEnd(logoWidth);
+              merged.push(`${logoPart}  ${lines[i] ?? ""}`.trimEnd());
+            }
+            ctx.write(merged.join("\n"));
+          } else {
+            ctx.write(lines.join("\n"));
+          }
           return;
         }
       }
@@ -568,11 +587,49 @@ export const sysCommands: CommandSpec[] = [
     name: "sys kernel",
     domain: "sys",
     aliases: ["kernel"],
-    summary: "Kernel version and driver state.",
-    usage: "sys kernel",
+    summary: "Kernel version and driver state; select a kernel variant profile.",
+    usage: "sys kernel [list|current|set <variant>]",
+    detail:
+      "Without arguments this prints the live cosmos-kernel version and drivers. `set` persists a Linux kernel variant profile (Atlas package com.cosmos.kernel.<variant>) to ~/.cosmos-kernel; it is shown in fastfetch and the boot log. The running kernel is still the Rust cosmos-kernel crate — variants are profiles, not binary swaps.",
+    examples: ["sys kernel", "sys kernel list", "sys kernel set zen"],
     async run(ctx) {
+      const action = ctx.argv[0];
+      if (action === "list") {
+        const saved = await readKernelVariant();
+        ctx.write(
+          KERNEL_VARIANTS.map(
+            (variant) => `${variant.name.padEnd(12)} ${variant.label}${saved === variant.name ? "  (current)" : ""} — ${variant.blurb}`,
+          ).join("\n"),
+        );
+        return;
+      }
+      if (action === "current") {
+        const saved = await readKernelVariant();
+        ctx.write(saved ? `${saved}\n${KERNEL_PREF_PATH}` : `vanilla (default)\n${KERNEL_PREF_PATH} not set`);
+        return;
+      }
+      if (action === "set") {
+        const name = (ctx.argv[1] ?? "").trim().toLowerCase();
+        if (!name) throw new CommandError("usage: sys kernel set <variant>", 2);
+        if (!isKernelVariant(name)) {
+          throw new CommandError(
+            `unknown kernel variant ${name}; known: ${KERNEL_VARIANTS.map((v) => v.name).join(" ")}`,
+            2,
+          );
+        }
+        await kernel.writeAtomic(KERNEL_PREF_PATH, `${name}\n`);
+        ctx.ok(`kernel ${name}`);
+        ctx.dim("applies to fastfetch and the boot log from the next boot");
+        return;
+      }
+      if (action !== undefined) {
+        throw new CommandError(`unknown action ${action}; use list, current or set <variant>`, 2);
+      }
       const status = await kernel.status();
-      ctx.write(`cosmos-kernel ${status.version} · started ${timestamp(status.startedAt)}`);
+      const variant = await readKernelVariant();
+      ctx.write(
+        `cosmos-kernel ${status.version}${variant ? ` (${variant})` : ""} · started ${timestamp(status.startedAt)}`,
+      );
       const rows = status.drivers.map((driver) => [driver.name, driver.state, driver.detail]);
       ctx.write(table(["DRIVER", "STATE", "DETAIL"], rows));
       ctx.dim(`git ${status.gitAvailable ? "available" : "absent"} · watched ${status.watchedPaths.length} path(s)`);

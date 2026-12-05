@@ -121,6 +121,29 @@ describe("sys fastfetch", () => {
     expect(text).toContain("Shell       : zsh");
   });
 
+  it("renders the logo column when config has a logo section", async () => {
+    vi.mocked(kernel.read).mockImplementation(async (path: string) => {
+      if (path.includes("config.jsonc")) {
+        return `{
+          "logo": { "type": "auto", "source": "cosmos" },
+          "display": { "separator": ": " },
+          "modules": ["title", { "type": "os" }],
+        }`;
+      }
+      if (path.includes("installed")) {
+        return JSON.stringify({ schema: 1, packages: {} });
+      }
+      return "";
+    });
+    const shell = makeShell();
+    const io = makeIO();
+    expect(await shell.execute("fastfetch", io)).toBe(0);
+    const text = io.out.join("\n");
+    expect(text).toContain(".-~~~-.");
+    expect(text).toContain("cosmos@cosmos");
+    expect(text).toContain('Cosmos 0.1.0 "Aster"');
+  });
+
   it("gen-config writes the default JSONC config", async () => {
     const shell = makeShell();
     const io = makeIO();

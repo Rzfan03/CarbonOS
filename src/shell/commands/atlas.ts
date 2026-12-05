@@ -1,4 +1,10 @@
-import { Atlas, formatBytes, latestByPackage, type RepoPackage } from "../../atlas/atlas";
+import {
+  Atlas,
+  formatBytes,
+  latestByPackage,
+  type InstalledPackage,
+  type RepoPackage,
+} from "../../atlas/atlas";
 import { timestamp } from "../../lib/format";
 import { kernel } from "../../lib/bridge";
 import { CommandError, type CommandSpec } from "../types";
@@ -31,6 +37,58 @@ const HELP = [
   "install shows an apt-style preview (dependencies, sizes) and asks [Y/n]; pass --yes to skip.",
   "ranges accept exact versions, ^1.2.0, ~1.2.0, >=1.0.0, and *.",
 ].join("\n");
+
+export interface PackageListLine {
+  text: string;
+  tone: "out" | "dim" | "accent";
+}
+
+const KIND_ORDER = ["kernel", "shell", "tool", "app", "lib", "theme"];
+
+/**
+ * Two-line-per-package layout grouped by kind. The old flat table put the
+ * free-text summary in one giant column; with dozens of packages that
+ * overflowed the terminal. Now: group header, then id/version/size on one
+ * line and the summary indented (tone dim) on the next.
+ */
+export function packageListLines(
+  packages: RepoPackage[],
+  installed: Record<string, InstalledPackage>,
+): PackageListLine[] {
+  const groups = new Map<string, RepoPackage[]>();
+  for (const pkg of packages) {
+    const group = groups.get(pkg.kind) ?? [];
+    group.push(pkg);
+    groups.set(pkg.kind, group);
+  }
+  const kinds = [...groups.keys()].sort((a, b) => {
+    const ai = KIND_ORDER.indexOf(a);
+    const bi = KIND_ORDER.indexOf(b);
+    if (ai >= 0 || bi >= 0) return (ai >= 0 ? ai : KIND_ORDER.length) - (bi >= 0 ? bi : KIND_ORDER.length);
+    return a.localeCompare(b);
+  });
+
+  const lines: PackageListLine[] = [];
+  for (const kind of kinds) {
+    const group = groups.get(kind)!.sort((a, b) => a.id.localeCompare(b.id));
+    if (lines.length > 0) lines.push({ text: "", tone: "out" });
+    lines.push({ text: `${kind.toUpperCase()} · ${group.length}`, tone: "accent" });
+    for (const pkg of group) {
+      const installedPkg = installed[pkg.id];
+      const marker = installedPkg
+        ? installedPkg.version === pkg.version
+          ? "  ✓ installed"
+          : `  ✓ installed ${installedPkg.version}`
+        : "";
+      lines.push({
+        text: `${pkg.id}  ${pkg.version}  ${formatBytes(pkg.size)}${marker}`,
+        tone: "out",
+      });
+      if (pkg.summary) lines.push({ text: `  ${pkg.summary}`, tone: "dim" });
+    }
+  }
+  return lines;
+}
 
 export const atlasCommands: CommandSpec[] = [
   {
@@ -66,15 +124,9 @@ export const atlasCommands: CommandSpec[] = [
             return;
           }
           const db = await atlas.installed();
-          const rows = packages.map((pkg) => [
-            pkg.id,
-            pkg.version,
-            pkg.kind,
-            db.packages[pkg.id] ? db.packages[pkg.id]!.version : "—",
-            formatBytes(pkg.size),
-            pkg.summary,
-          ]);
-          ctx.write(table(["ID", "VERSION", "KIND", "INSTALLED", "SIZE", "SUMMARY"], rows, ["left", "left", "left", "left", "right", "left"]));
+          for (const line of packageListLines(packages, db.packages)) {
+            ctx.write(line.text, line.tone);
+          }
           ctx.dim(`${packages.length} package(s) · latest versions shown`);
           return;
         }
@@ -165,17 +217,12 @@ export const atlasCommands: CommandSpec[] = [
             ctx.dim("no packages");
             return;
           }
-          const rows = filtered
-            .sort((a, b) => a.id.localeCompare(b.id) || (a.version < b.version ? 1 : -1))
-            .map((pkg) => [
-              pkg.id,
-              pkg.version,
-              pkg.kind,
-              formatBytes(pkg.size),
-              db.packages[pkg.id] ? db.packages[pkg.id]!.version : "—",
-              pkg.summary,
-            ]);
-          ctx.write(table(["ID", "VERSION", "KIND", "SIZE", "INSTALLED", "SUMMARY"], rows, ["left", "left", "left", "right", "left", "left"]));
+          const sorted = filtered.sort(
+            (a, b) => a.id.localeCompare(b.id) || (a.version < b.version ? 1 : -1),
+          );
+          for (const line of packageListLines(sorted, db.packages)) {
+            ctx.write(line.text, line.tone);
+          }
           ctx.dim(`${filtered.length} package version(s)${all ? "" : " · latest only"}`);
           return;
         }

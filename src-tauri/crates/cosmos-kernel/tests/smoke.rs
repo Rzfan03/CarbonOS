@@ -9,6 +9,18 @@ async fn boots_sandbox_seeds_registry_and_unpacks_a_bundle() {
     assert!(kernel.vfs().exists("/var/service"));
     assert!(kernel.vfs().exists("/apps"));
 
+    let os_release = kernel
+        .vfs()
+        .read_text("/etc/os-release", 64 * 1024)
+        .expect("os-release");
+    assert!(os_release.contains("ID=cosmos"));
+    assert!(os_release.contains("LOGO=cosmos"));
+    let logo = kernel
+        .vfs()
+        .read_text("/usr/share/cosmos/logo.txt", 64 * 1024)
+        .expect("logo");
+    assert!(logo.contains("( @ )"));
+
     let _seed = kernel.seed_registry().await.expect("seed registry");
     let index_path = "/var/atlas/repos/cosmos/atlas-index.json";
     assert!(kernel.vfs().exists(index_path));

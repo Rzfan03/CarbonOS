@@ -14,7 +14,7 @@ vi.mock("../../lib/bridge", () => ({
 }));
 
 import type { InstallPlan } from "../../atlas/atlas";
-import { atlasCommands } from "./atlas";
+import { atlasCommands, packageListLines } from "./atlas";
 import type { CommandContext } from "../types";
 
 const PLAN: InstallPlan = {
@@ -76,5 +76,32 @@ describe("atlas install confirm", () => {
     await spec.run(ctx);
     expect(prompt).not.toHaveBeenCalled();
     expect(install).toHaveBeenCalled();
+  });
+});
+
+describe("packageListLines", () => {
+  const pkg = (id: string, kind: string, summary: string) =>
+    ({ id, kind, version: "1.0.0", size: 1024, summary }) as unknown as InstallPlan["install"][number];
+
+  it("groups by kind with a two-line entry per package", () => {
+    const lines = packageListLines(
+      [
+        pkg("com.cosmos.shell.fish", "shell", "Friendly Interactive Shell."),
+        pkg("com.cosmos.files", "app", "Browse the Cosmos filesystem."),
+        pkg("com.cosmos.shell.zsh", "shell", "Z Shell."),
+      ],
+      {
+        "com.cosmos.shell.fish": { version: "1.0.0" },
+      } as never,
+    );
+    const texts = lines.map((line) => line.text);
+    expect(texts[0]).toBe("SHELL · 2");
+    expect(texts).toContain("com.cosmos.shell.fish  1.0.0  1.0 KiB  ✓ installed");
+    expect(texts).toContain("  Friendly Interactive Shell.");
+    // summary never shares a line with the id (the old table overflowed)
+    for (const line of texts) {
+      if (line.includes("com.cosmos.files")) expect(line).not.toContain("Browse");
+    }
+    expect(texts.indexOf("APP · 1")).toBeGreaterThan(texts.indexOf("SHELL · 2"));
   });
 });

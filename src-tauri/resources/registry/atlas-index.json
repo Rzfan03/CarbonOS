@@ -4,7 +4,7 @@
   "description": "The bootstrap registry that ships with Cosmos. Apps are real .atlas bundles, ready for the desktop session.",
   "maintainer": "Cosmos Project",
   "homepage": "https://cosmos.local",
-  "generatedAt": "2026-12-05T07:08:07.530Z",
+  "generatedAt": "2026-12-05T07:21:43.352Z",
   "packages": [
     {
       "id": "com.cosmos.calc",
