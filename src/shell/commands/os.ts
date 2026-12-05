@@ -1,4 +1,5 @@
 import { kernel } from "../../lib/bridge";
+import { isKnownShell, KNOWN_SHELLS } from "../shell";
 import { CommandError, type CommandSpec } from "../types";
 import { parseArgs, requireArgs } from "./util";
 
@@ -223,23 +224,39 @@ export const osCommands: CommandSpec[] = [
   {
     name: "os shell",
     domain: "os",
-    summary: "Show or select the shell name (custom TTY parser; no PTY).",
+    summary: "Show or switch the TTY shell (zsh default).",
     usage: "os shell [list|current|set <name>]",
     detail:
-      "Default shell name is zsh. `set` updates SHELL + name for future launch hooks; it does not exec a host shell. Atlas shell packages are kind=shell.",
-    run(ctx) {
+      "Each shell is an Atlas package com.cosmos.shell.<name> (kind shell, repo cosmos-env/cosmos-<name>). `set` persists to ~/.cosmos-shell and applies immediately; if the package is installed its shell.json prompt is used, otherwise the builtin prompt for that shell. Install with `atlas install <name>`.",
+    examples: ["os shell list", "os shell set fish", "atlas install fish"],
+    async run(ctx) {
       const action = ctx.argv[0] ?? "current";
       const shell = ctx.shell;
       if (action === "list") {
-        ctx.write("zsh\nbash\nfish\ndash\nsh\nksh\ncsh\ntcsh\nelvish\nxonsh\nnushell");
+        const db = await ctx.atlas().installed();
+        ctx.write(
+          KNOWN_SHELLS.map((name) => {
+            const installed = db.packages[`com.cosmos.shell.${name}`];
+            return installed ? `${name}  installed ${installed.version}` : name;
+          }).join("\n"),
+        );
         return;
       }
       if (action === "set") {
         const name = ctx.argv[1];
         if (!name) throw new CommandError("usage: os shell set <name>", 2);
-        shell.shellName = name;
-        shell.env.SHELL = `/bin/${name}`;
+        if (!isKnownShell(name)) {
+          throw new CommandError(`unknown shell ${name}; known: ${KNOWN_SHELLS.join(" ")}`, 2);
+        }
+        if (!(await shell.applyShell(name))) {
+          throw new CommandError(`cannot switch to ${name}`, 1);
+        }
+        await shell.persistShell();
+        const db = await ctx.atlas().installed();
         ctx.ok(`shell ${name}`);
+        if (!db.packages[`com.cosmos.shell.${name}`]) {
+          ctx.dim(`not installed — run \`atlas install ${name}\` for its package prompt; builtin prompt active`);
+        }
         return;
       }
       ctx.write(`${shell.shellName}\nSHELL=${shell.env.SHELL}\nbackend=cosmos-custom`);

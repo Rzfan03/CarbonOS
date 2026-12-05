@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../lib/bridge", () => ({
   kernel: {
@@ -9,6 +9,7 @@ vi.mock("../../lib/bridge", () => ({
         : "",
     ),
     writeAtomic: vi.fn(async () => undefined),
+    mkdir: vi.fn(async () => undefined),
     exists: vi.fn(async () => true),
     status: vi.fn(async () => ({
       version: "0.1.0",
@@ -18,10 +19,16 @@ vi.mock("../../lib/bridge", () => ({
       drivers: [],
       watchedPaths: [],
     })),
+    appInfo: vi.fn(async () => ({
+      appVersion: "0.1.0",
+      kernelVersion: "0.1.0",
+      platform: "linux",
+      arch: "x86_64",
+    })),
     snapshot: vi.fn(async () => ({
       hostname: "cosmos",
       os: "Linux",
-      osVersion: "Cosmos 0.1.0",
+      osVersion: "Linux (Void)",
       kernel: "6.12.0-cosmos",
       arch: "x86_64",
       uptimeSecs: 61,
@@ -44,6 +51,7 @@ vi.mock("../../lib/bridge", () => ({
   },
 }));
 
+import { kernel } from "../../lib/bridge";
 import { Shell } from "../shell";
 import type { ShellIO, ShellOptions } from "../types";
 import { sysCommands } from "./sys";
@@ -89,13 +97,59 @@ describe("sys fastfetch", () => {
     expect(io.errors).toEqual([]);
   });
 
+  it("renders modules from a JSONC user config", async () => {
+    vi.mocked(kernel.read).mockImplementation(async (path: string) => {
+      if (path.includes("config.jsonc")) {
+        return `{
+          // user config
+          "display": { "separator": ": ", "key": { "width": 12 } },
+          "modules": ["title", "separator", { "type": "os", "key": "OS" }, { "type": "shell" }],
+        }`;
+      }
+      if (path.includes("installed")) {
+        return JSON.stringify({ schema: 1, packages: { "com.cosmos.fastfetch": {} } });
+      }
+      return "";
+    });
+    const shell = makeShell();
+    const io = makeIO();
+    expect(await shell.execute("fastfetch", io)).toBe(0);
+    const text = io.out.join("\n");
+    expect(text).toContain("cosmos@cosmos");
+    expect(text).toContain("─".repeat(24));
+    expect(text).toContain('OS          : Cosmos 0.1.0 "Aster"');
+    expect(text).toContain("Shell       : zsh");
+  });
+
+  it("gen-config writes the default JSONC config", async () => {
+    const shell = makeShell();
+    const io = makeIO();
+    expect(await shell.execute("fastfetch --gen-config", io)).toBe(0);
+    const calls = vi.mocked(kernel.writeAtomic).mock.calls;
+    const call = calls.find(([path]) => String(path).includes("config.jsonc"));
+    expect(call).toBeTruthy();
+    expect(String(call![1])).toContain("$schema");
+    expect(String(call![1])).toContain('"modules"');
+  });
+
   it("prints real snapshot fields, shell and atlas package count", async () => {
     const shell = makeShell();
     const io = makeIO();
     expect(await shell.execute("sys fastfetch", io)).toBe(0);
     const text = io.out.join("\n");
+    expect(text).toContain('Cosmos 0.1.0 "Aster"');
+    expect(text).toContain("cosmos-kernel 0.1.0");
+    expect(text).not.toContain("Void");
     expect(text).toContain("Test CPU");
     expect(text).toContain("zsh (/bin/zsh)");
     expect(text).toContain("2 (atlas)");
   });
+});
+
+afterEach(() => {
+  vi.mocked(kernel.read).mockImplementation(async (path: string) =>
+    path.includes("installed")
+      ? JSON.stringify({ schema: 1, packages: { "com.cosmos.fastfetch": {}, "com.cosmos.notes": {} } })
+      : "",
+  );
 });

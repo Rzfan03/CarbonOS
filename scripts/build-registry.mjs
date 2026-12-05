@@ -37,13 +37,13 @@ function dosDateTime(date) {
   return { time, day };
 }
 
-function walk(dir) {
+function walk(dir, root = dir) {
   const out = [];
   for (const name of readdirSync(dir).sort()) {
     const full = join(dir, name);
     const stat = statSync(full);
-    if (stat.isDirectory()) out.push(...walk(full));
-    else if (stat.isFile()) out.push({ full, rel: relative(dir, full).split(sep).join("/"), stat });
+    if (stat.isDirectory()) out.push(...walk(full, root));
+    else if (stat.isFile()) out.push({ full, rel: relative(root, full).split(sep).join("/"), stat });
   }
   return out;
 }

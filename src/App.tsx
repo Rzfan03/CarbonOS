@@ -1,4 +1,5 @@
-import { Show, createSignal, onMount } from "solid-js";
+import { Show, createSignal } from "solid-js";
+import { BootScreen } from "./boot/BootScreen";
 import { SpaceBootLoader } from "./boot/SpaceBootLoader";
 import { Spacenite, type RunMode } from "./init/spacenite";
 import { kernel } from "./lib/bridge";
@@ -6,6 +7,7 @@ import { Terminal } from "./ui/Terminal";
 
 type Screen =
   | { kind: "space" }
+  | { kind: "boot"; mode: RunMode; init: Spacenite }
   | { kind: "session"; mode: RunMode; init: Spacenite }
   | { kind: "halted"; reason: string };
 
@@ -41,21 +43,15 @@ function createInit(mode: RunMode): Spacenite {
   return init;
 }
 
-/** Text-mode Cosmos: SpaceBootLoader -> tty1. No desktop GUI. */
+/** Text-mode Cosmos: SpaceBootLoader -> kernel boot log -> tty1. No desktop GUI. */
 export function App() {
   const [screen, setScreen] = createSignal<Screen>({ kind: "space" });
 
   const current = (): Screen => screen();
 
   const startBoot = (mode: RunMode): void => {
-    const init = createInit(mode);
-    setScreen({ kind: "session", mode, init });
-    void init.boot().catch(() => undefined);
+    setScreen({ kind: "boot", mode, init: createInit(mode) });
   };
-
-  onMount(() => {
-    // nothing global; Space waits for user
-  });
 
   const exitSession = (reason: "logout" | "reboot" | "poweroff"): void => {
     const screenNow = screen();
@@ -79,6 +75,22 @@ export function App() {
           onBoot={startBoot}
           onPowerOff={() => setScreen({ kind: "halted", reason: "power off requested" })}
         />
+      </Show>
+
+      <Show when={screen().kind === "boot"}>
+        {(() => {
+          const screenNow = current();
+          if (screenNow.kind !== "boot") return null;
+          return (
+            <BootScreen
+              spacenite={screenNow.init}
+              mode={screenNow.mode}
+              onReady={() =>
+                setScreen({ kind: "session", mode: screenNow.mode, init: screenNow.init })
+              }
+            />
+          );
+        })()}
       </Show>
 
       <Show when={screen().kind === "session"}>

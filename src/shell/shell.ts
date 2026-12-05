@@ -12,8 +12,42 @@ import {
 } from "./types";
 
 const HISTORY_PATH = "/home/cosmos/.csh_history";
+export const SHELL_PREF_PATH = "/home/cosmos/.cosmos-shell";
 const MAX_HISTORY = 500;
 const MAX_LINES = 5000;
+
+export const KNOWN_SHELLS = [
+  "zsh",
+  "bash",
+  "fish",
+  "dash",
+  "sh",
+  "ksh",
+  "csh",
+  "tcsh",
+  "elvish",
+  "xonsh",
+  "nushell",
+] as const;
+
+/** Builtin prompt templates = upstream default prompts, Cosmos placeholders {user} {host} {cwd} {shell}. An installed shell package's shell.json overrides. */
+const BUILTIN_PROMPTS: Record<string, string> = {
+  zsh: "{host}%", // upstream PS1 default: %m%#
+  bash: "{shell}$", // upstream PS1 default: \s-\v\$ (version segment dropped)
+  dash: "$", // POSIX PS1 default
+  sh: "$", // POSIX PS1 default
+  ksh: "$", // ksh93 PS1 default
+  xonsh: "{user}@{host} {cwd}@", // upstream default ends with prompt_end (@ non-root)
+  fish: "{user}@{host} {cwd}>", // upstream fish_prompt default
+  elvish: "{cwd}>", // upstream edit:prompt default (user@host is the rprompt)
+  nushell: "{cwd}>", // upstream PROMPT_COMMAND default + PROMPT_INDICATOR >
+  csh: "%", // upstream prompt default
+  tcsh: "{host}%", // upstream prompt default: %m%#
+};
+
+export function isKnownShell(name: string): boolean {
+  return (KNOWN_SHELLS as readonly string[]).includes(name);
+}
 
 export interface Completion {
   line: string;
@@ -60,6 +94,7 @@ export class Shell {
   env: Record<string, string> = {};
   aliases = new Map<string, string>();
   shellName = "zsh";
+  promptTemplate = BUILTIN_PROMPTS.zsh!;
   history: string[] = [];
   lines = 0;
 
@@ -137,7 +172,43 @@ export class Shell {
   }
 
   prompt(): string {
-    return `${this.options.user}@${this.options.hostname}:${this.promptPath()}$`;
+    return this.promptTemplate
+      .replaceAll("{user}", this.options.user)
+      .replaceAll("{host}", this.options.hostname)
+      .replaceAll("{cwd}", this.promptPath())
+      .replaceAll("{shell}", this.shellName);
+  }
+
+  /**
+   * Switch shell identity: name, $SHELL, and prompt. If the Atlas package
+   * com.cosmos.shell.<name> is installed, its shell.json prompt wins.
+   */
+  async applyShell(name: string): Promise<boolean> {
+    if (!isKnownShell(name)) return false;
+    this.shellName = name;
+    this.env.SHELL = `/bin/${name}`;
+    this.promptTemplate = BUILTIN_PROMPTS[name] ?? BUILTIN_PROMPTS.zsh!;
+    try {
+      const version = (await kernel.read(`/apps/com.cosmos.shell.${name}/current`)).trim();
+      if (version) {
+        const raw = JSON.parse(
+          await kernel.read(`/apps/com.cosmos.shell.${name}/${version}/shell.json`),
+        ) as { prompt?: unknown };
+        if (typeof raw.prompt === "string" && raw.prompt) this.promptTemplate = raw.prompt;
+      }
+    } catch {
+      // not installed (or unreadable): builtin prompt stands
+    }
+    this.notify();
+    return true;
+  }
+
+  async persistShell(): Promise<void> {
+    try {
+      await kernel.writeAtomic(SHELL_PREF_PATH, `${this.shellName}\n`);
+    } catch {
+      // read-only home should not break the shell
+    }
   }
 
   clear(): void {
@@ -176,6 +247,12 @@ export class Shell {
         .slice(-MAX_HISTORY);
     } catch {
       this.history = [];
+    }
+    try {
+      const saved = (await kernel.read(SHELL_PREF_PATH)).trim();
+      if (saved) await this.applyShell(saved);
+    } catch {
+      // no saved shell preference; default zsh stands
     }
   }
 

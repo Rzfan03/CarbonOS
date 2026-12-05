@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const written: string[] = [];
 
@@ -10,6 +10,7 @@ vi.mock("../lib/bridge", () => ({
   },
 }));
 
+import { kernel } from "../lib/bridge";
 import { Shell } from "./shell";
 import type { CommandContext, CommandSpec, ShellIO, ShellOptions } from "./types";
 
@@ -93,4 +94,39 @@ describe("Shell command resolution", () => {
     expect(await shell.execute("fs nope", io)).toBe(127);
     expect(io.errors[0]).toContain("command not found");
   });
+
+  it("switches shell name, $SHELL and builtin prompt", async () => {
+    const shell = makeShell();
+    expect(await shell.applyShell("fish")).toBe(true);
+    expect(shell.shellName).toBe("fish");
+    expect(shell.env.SHELL).toBe("/bin/fish");
+    expect(shell.prompt().endsWith(">")).toBe(true);
+    expect(await shell.applyShell("nope")).toBe(false);
+    expect(shell.shellName).toBe("fish");
+  });
+
+  it("uses the installed shell package prompt when present", async () => {
+    vi.mocked(kernel.read).mockImplementation(async (path: string) => {
+      if (path === "/apps/com.cosmos.shell.csh/current") return "1.0.0\n";
+      if (path === "/apps/com.cosmos.shell.csh/1.0.0/shell.json") return '{"prompt":"{host}% "}';
+      return "";
+    });
+    const shell = makeShell();
+    expect(await shell.applyShell("csh")).toBe(true);
+    expect(shell.prompt()).toBe("test% ");
+  });
+
+  it("loads the persisted shell on init", async () => {
+    vi.mocked(kernel.read).mockImplementation(async (path: string) =>
+      path === "/home/cosmos/.cosmos-shell" ? "tcsh\n" : "",
+    );
+    const shell = makeShell();
+    await shell.init();
+    expect(shell.shellName).toBe("tcsh");
+    expect(shell.env.SHELL).toBe("/bin/tcsh");
+  });
+});
+
+afterEach(() => {
+  vi.mocked(kernel.read).mockImplementation(async () => "");
 });

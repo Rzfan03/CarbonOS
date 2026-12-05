@@ -4,7 +4,7 @@
   "description": "The bootstrap registry that ships with Cosmos. Apps are real .atlas bundles, ready for the desktop session.",
   "maintainer": "Cosmos Project",
   "homepage": "https://cosmos.local",
-  "generatedAt": "2026-12-05T06:27:33.776Z",
+  "generatedAt": "2026-12-05T06:49:26.157Z",
   "packages": [
     {
       "id": "com.cosmos.calc",
@@ -52,8 +52,8 @@
       "published": "2026-12-05",
       "changelog": null,
       "artifact": "packages/com.cosmos.fastfetch-1.0.0.atlas",
-      "sha256": "160e683b85a8402f985a7abe9ab3a71dacb4622f4f893216e8a91ee53d3596d4",
-      "size": 1519
+      "sha256": "d3448148b7d2698d5a07fe017b78a52f2ef0ed312e28c28edb36648ca6accc4d",
+      "size": 2549
     },
     {
       "id": "com.cosmos.files",

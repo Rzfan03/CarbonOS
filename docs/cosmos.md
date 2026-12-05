@@ -1,0 +1,64 @@
+# Cosmos
+
+Cosmos adalah sistem operasi berbasis web: OS-nya sendiri (bootloader,
+kernel, init, shell, package manager) berjalan sebagai aplikasi web yang
+di-host Tauri, dengan kernel Rust sungguhan di balik IPC.
+
+## Stack
+
+| Lapis | Teknologi |
+| --- | --- |
+| UI | SolidJS + TypeScript |
+| Styling | Tailwind CSS v4 (`@tailwindcss/vite`) |
+| Window/host | Tauri v2 (WebKitGTK di Linux) |
+| Kernel | Rust crate `cosmos-kernel` (`sysinfo`, `tokio`, `notify`, `std::process::Command`) — dikompilasi native oleh host Tauri |
+| Package manager | Atlas (bundle `.atlas` = ZIP `app/app.json` + payload, registry git/seed) |
+| Init | Spacenite (`src/init/spacenite.ts`, model runit: 3 stage, `/etc/sv`, `/var/service`) |
+| Bootloader | SpaceBootLoader (`src/boot/SpaceBootLoader.tsx`, teks full-width tengah) |
+| Shell | Custom TS shell (`src/shell/`) bernama `zsh` secara default — bukan binary zsh host; lihat `os shell` |
+
+Catatan jujur soal stack:
+
+- **GSAP** pernah dipakai Space bootloader lama; dicabut saat pivot TTY-only
+  (bootloader sekarang teks statis, tanpa animasi JS).
+- **WASM** belum dipakai: kernel Rust jalan native di proses host Tauri,
+  bukan wasm. Rencana wasm hanya bila kernel perlu pindah ke browser murni.
+
+## Identitas sistem (penting)
+
+Yang terdeteksi sebagai OS adalah **Cosmos**, bukan OS host Tauri:
+
+- `os` → `Cosmos 0.1.0 "Aster"` (dari `kernel.appInfo()`)
+- `kernel` → `cosmos-kernel <versi>`
+- `host` → hostname/arch mesin host (telemetri `sysinfo`, bukan identitas OS)
+
+Sumber kebenaran: `kernel.appInfo()` / `kernel.status()` dari bridge
+(`src/lib/bridge.ts`), bukan `snapshot.osVersion`/`snapshot.kernel` milik
+host. Jangan tampilkan OS host (mis. Void/Ubuntu) sebagai OS Cosmos —
+dijaga test di `src/shell/commands/sys.test.ts`.
+
+## Arsitektur singkat
+
+- `src/boot/SpaceBootLoader.tsx` — menu boot teks → tty1.
+- `src/init/spacenite.ts` — init userspace: stage 1–3, supervisor, respawn/backoff.
+- `src/ui/Terminal.tsx` — tty1: login `cosmos`, prompt per-shell, editor overlay.
+- `src/shell/` — parser + command domains (`fs text pack sys user perm net os atlas`).
+- `src/atlas/` — Atlas engine: repo git/seed, index, resolver semver, install transaction.
+- `src/lib/bridge.ts` — typed IPC ke kernel Rust (`#[tauri::command]` di host).
+- `src-tauri/crates/cosmos-kernel/` — kernel: VFS sandbox, drivers (sys/net/archive/git/seed/watch), syscall surface.
+- `registry-src/` — sumber paket seed; `scripts/build-registry.mjs` → `src-tauri/resources/registry/`.
+- Login manager (`orbit-login-manager`) dan desktop environment adalah
+  paket/repo terpisah, bukan default: TTY adalah tampilan akhir Cosmos
+  sampai user menginstallnya lewat Atlas.
+
+## Shell
+
+Default `zsh` (nama + prompt upstream `%m%#`, dirender `{host}%`). Tiap shell adalah
+paket Atlas `com.cosmos.shell.<name>` (repo `cosmos-env/cosmos-<name>`,
+`kind: shell`, topics GitHub `shell atlas-shell cosmos-shell <name>`).
+Gonta-ganti: `atlas install <name>` lalu `os shell set <name>` — persisten
+di `/home/cosmos/.cosmos-shell`, prompt diambil dari `shell.json` paket
+bila terinstall. Tiap repo shell juga membawa `.config/` berisi file config
+default upstream-nya (mis. fish `config.fish`, elvish `rc.elv`, nushell
+`config.nu`/`env.nu`); salinan terpasangnya ada di `app/.config/` paket. Tambah paket baru selalu lewat skill `add-package`
+(+ repo baru di org `cosmos-env`).

@@ -39,6 +39,138 @@ function bannerLines(fields: Array<[string, string]>): string {
   return lines.join("\n");
 }
 
+// --- fastfetch config (JSONC, ~/.config/fastfetch/config.jsonc) ---
+
+export const FASTFETCH_CONFIG_PATH = "/home/cosmos/.config/fastfetch/config.jsonc";
+
+export const DEFAULT_FASTFETCH_CONFIG = `{
+    "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+    "general": {
+        "thread": true,
+        "processingTimeout": 5000,
+        "detectVersion": true
+    },
+    "logo": {
+        "type": "auto",
+        "source": "cosmos",
+        "padding": {
+            "top": 0,
+            "left": 0,
+            "right": 2
+        }
+    },
+    "display": {
+        "separator": ": ",
+        "key": {
+            "width": 12,
+            "type": "string"
+        }
+    },
+    "modules": [
+        "title",
+        "separator",
+        { "type": "os" },
+        { "type": "host" },
+        { "type": "kernel" },
+        { "type": "uptime" },
+        { "type": "packages" },
+        { "type": "shell" },
+        { "type": "cpu" },
+        { "type": "memory" },
+        { "type": "disk" },
+        { "type": "localip" },
+        { "type": "terminal" }
+    ]
+}
+`;
+
+interface FastfetchConfig {
+  separator: string;
+  keyWidth: number | null;
+  modules: Array<{ type: string; key?: string }>;
+}
+
+function stripJsonComments(text: string): string {
+  let out = "";
+  let inString = false;
+  let escaped = false;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i]!;
+    const next = text[i + 1];
+    if (inString) {
+      out += ch;
+      if (escaped) escaped = false;
+      else if (ch === "\\") escaped = true;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+      out += ch;
+      continue;
+    }
+    if (ch === "/" && next === "/") {
+      while (i < text.length && text[i] !== "\n") i += 1;
+      out += "\n";
+      continue;
+    }
+    if (ch === "/" && next === "*") {
+      i += 2;
+      while (i < text.length && !(text[i] === "*" && text[i + 1] === "/")) i += 1;
+      i += 1;
+      continue;
+    }
+    out += ch;
+  }
+  return out.replace(/,\s*([}\]])/g, "$1");
+}
+
+function parseFastfetchConfig(text: string): FastfetchConfig | null {
+  try {
+    const raw = JSON.parse(stripJsonComments(text)) as {
+      display?: { separator?: unknown; key?: { width?: unknown } };
+      modules?: unknown[];
+    };
+    if (!Array.isArray(raw.modules) || raw.modules.length === 0) return null;
+    const modules: FastfetchConfig["modules"] = [];
+    for (const mod of raw.modules) {
+      if (typeof mod === "string") modules.push({ type: mod });
+      else if (mod && typeof mod === "object") {
+        const m = mod as { type?: unknown; key?: unknown };
+        if (typeof m.type === "string") {
+          modules.push({ type: m.type, ...(typeof m.key === "string" ? { key: m.key } : {}) });
+        }
+      }
+    }
+    if (modules.length === 0) return null;
+    const width = raw.display?.key?.width;
+    return {
+      separator: typeof raw.display?.separator === "string" ? raw.display.separator : ": ",
+      keyWidth: typeof width === "number" ? width : null,
+      modules,
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function loadFastfetchConfig(): Promise<FastfetchConfig | null> {
+  try {
+    return parseFastfetchConfig(await kernel.read(FASTFETCH_CONFIG_PATH));
+  } catch {
+    // no user config; fall through to the installed package config
+  }
+  try {
+    const version = (await kernel.read("/apps/com.cosmos.fastfetch/current")).trim();
+    if (!version) return null;
+    return parseFastfetchConfig(
+      await kernel.read(`/apps/com.cosmos.fastfetch/${version}/.config/fastfetch/config.jsonc`),
+    );
+  } catch {
+    return null;
+  }
+}
+
 export const sysCommands: CommandSpec[] = [
   {
     name: "sys info",
@@ -47,14 +179,14 @@ export const sysCommands: CommandSpec[] = [
     summary: "System overview: kernel, hardware, memory, network.",
     usage: "sys info",
     async run(ctx) {
-      const [snapshot, status, db] = await Promise.all([
+      const [snapshot, app, db] = await Promise.all([
         kernel.snapshot(),
-        kernel.status(),
+        kernel.appInfo(),
         atlasInstalledCount(),
       ]);
       const fields: Array<[string, string]> = [
-        ["os", `${snapshot.osVersion}`],
-        ["kernel", `${snapshot.kernel} · cosmos ${status.version}`],
+        ["os", `Cosmos ${app.appVersion} "Aster"`],
+        ["kernel", `cosmos-kernel ${app.kernelVersion}`],
         ["host", `${snapshot.hostname} · ${snapshot.arch}`],
         ["uptime", duration(snapshot.uptimeSecs)],
         ["cpu", `${snapshot.cpu.brand} · ${snapshot.cpu.count} cores @ ${snapshot.cpu.frequencyMhz} MHz`],
@@ -75,40 +207,102 @@ export const sysCommands: CommandSpec[] = [
     domain: "sys",
     aliases: ["fastfetch"],
     summary: "Fast system summary, fastfetch-style: OS, kernel, shell, CPU, memory, disk, network.",
-    usage: "sys fastfetch [--list-presets] [-c <preset>]",
+    usage: "sys fastfetch [--list-presets] [--gen-config] [-c <preset>]",
     detail:
-      "Atlas package com.cosmos.fastfetch (kind tool) provides this command name. Values come from the real kernel snapshot at run time; `atlas install fastfetch` installs the package record. Presets: default, neofetch (accepted for compatibility).",
-    examples: ["fastfetch", "sys fastfetch", "fastfetch --list-presets", "fastfetch -c neofetch"],
+      "Atlas package com.cosmos.fastfetch (kind tool) provides this command name. Values come from the real kernel snapshot at run time; `atlas install fastfetch` installs the package record. Reads JSONC config from ~/.config/fastfetch/config.jsonc (or the installed package's .config/) when present: display.separator, display.key.width and the modules list. Presets: default, neofetch (accepted for compatibility).",
+    examples: ["fastfetch", "sys fastfetch", "fastfetch --list-presets", "fastfetch --gen-config", "fastfetch -c neofetch"],
     async run(ctx) {
       const args = parseArgs(ctx.argv, ["c", "config"]);
       if (args.flags.has("list-presets")) {
         ctx.write("default\nneofetch");
         return;
       }
+      if (args.flags.has("gen-config")) {
+        await kernel.mkdir("/home/cosmos/.config/fastfetch");
+        await kernel.writeAtomic(FASTFETCH_CONFIG_PATH, DEFAULT_FASTFETCH_CONFIG);
+        ctx.ok(`config written to ${FASTFETCH_CONFIG_PATH}`);
+        return;
+      }
       const preset = args.values.get("c") ?? args.values.get("config");
       if (preset && preset !== "default" && preset !== "neofetch") {
         throw new CommandError(`unknown preset ${preset}; try fastfetch --list-presets`, 2);
       }
-      const [snapshot, status, packages] = await Promise.all([
+      const [snapshot, app, packages] = await Promise.all([
         kernel.snapshot(),
-        kernel.status(),
+        kernel.appInfo(),
         atlasInstalledCount(),
       ]);
       const disk = snapshot.disks[0];
       const net =
         snapshot.network.find((iface) => iface.name !== "lo" && iface.ipv4.length > 0) ??
         snapshot.network[0];
+      const osValue = `Cosmos ${app.appVersion} "Aster"`;
+      const kernelValue = `cosmos-kernel ${app.kernelVersion}`;
+      const netValue = net ? `${net.name} ${net.ipv4[0] ?? net.mac ?? net.state}` : "—";
+
+      const config = await loadFastfetchConfig();
+      if (config) {
+        const labels: Record<string, string> = {
+          os: "OS",
+          host: "Host",
+          kernel: "Kernel",
+          uptime: "Uptime",
+          packages: "Packages",
+          shell: "Shell",
+          cpu: "CPU",
+          memory: "Memory",
+          disk: "Disk",
+          localip: "Local IP",
+          network: "Local IP",
+          terminal: "Terminal",
+        };
+        const values: Record<string, string> = {
+          title: `${ctx.shell.options.user}@${snapshot.hostname}`,
+          os: osValue,
+          host: `${snapshot.hostname} · ${snapshot.arch}`,
+          kernel: kernelValue,
+          uptime: duration(snapshot.uptimeSecs),
+          packages: `${packages} (atlas)`,
+          shell: ctx.shell.shellName,
+          cpu: `${snapshot.cpu.brand} · ${snapshot.cpu.count} cores @ ${snapshot.cpu.frequencyMhz} MHz`,
+          memory: `${humanBytes(snapshot.memory.used)} / ${humanBytes(snapshot.memory.total)} (${snapshot.memory.percent.toFixed(0)}%)`,
+          disk: disk ? `${disk.name} ${humanBytes(disk.used)} / ${humanBytes(disk.total)} (${disk.percent.toFixed(0)}%)` : "—",
+          localip: netValue,
+          network: netValue,
+          terminal: "tty1",
+        };
+        const lines: string[] = [];
+        for (const mod of config.modules) {
+          if (mod.type === "separator") {
+            lines.push("─".repeat(24));
+            continue;
+          }
+          const value = values[mod.type];
+          if (value === undefined) continue;
+          if (mod.type === "title") {
+            lines.push(value);
+            continue;
+          }
+          const key = mod.key ?? labels[mod.type] ?? mod.type;
+          lines.push(`${config.keyWidth ? key.padEnd(config.keyWidth) : key}${config.separator}${value}`);
+        }
+        if (lines.length > 0) {
+          ctx.write(lines.join("\n"));
+          return;
+        }
+      }
+
       const fields: Array<[string, string]> = [
-        ["os", `${snapshot.osVersion}`],
+        ["os", osValue],
         ["host", `${snapshot.hostname} · ${snapshot.arch}`],
-        ["kernel", `${snapshot.kernel} · cosmos ${status.version}`],
+        ["kernel", kernelValue],
         ["uptime", duration(snapshot.uptimeSecs)],
         ["packages", `${packages} (atlas)`],
         ["shell", `${ctx.shell.shellName} (${ctx.env.SHELL ?? `/bin/${ctx.shell.shellName}`})`],
         ["cpu", `${snapshot.cpu.brand} · ${snapshot.cpu.count} cores @ ${snapshot.cpu.frequencyMhz} MHz`],
         ["memory", `${humanBytes(snapshot.memory.used)} / ${humanBytes(snapshot.memory.total)} (${snapshot.memory.percent.toFixed(0)}%)`],
         ["disk", disk ? `${disk.name} ${humanBytes(disk.used)} / ${humanBytes(disk.total)} (${disk.percent.toFixed(0)}%)` : "—"],
-        ["network", net ? `${net.name} ${net.ipv4[0] ?? net.mac ?? net.state}` : "—"],
+        ["network", netValue],
         ["terminal", "tty1"],
       ];
       ctx.write(bannerLines(fields));
