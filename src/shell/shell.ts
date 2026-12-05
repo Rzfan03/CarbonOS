@@ -215,7 +215,7 @@ export class Shell {
     this.options.clearScreen();
   }
 
-  end(reason: "logout" | "reboot" | "poweroff"): void {
+  end(reason: "logout" | "reboot" | "poweroff" | "de"): void {
     this.options.endSession(reason);
   }
 

@@ -49,7 +49,7 @@ export interface ShellOptions {
   /** Interactive line prompt (e.g. apt-style [Y/n] confirm); resolves null on cancel. */
   promptInput?: (label: string) => Promise<string | null>;
   clearScreen: () => void;
-  endSession: (reason: "logout" | "reboot" | "poweroff") => void;
+  endSession: (reason: "logout" | "reboot" | "poweroff" | "de") => void;
   openApp?: (path: string) => void;
 }
 

@@ -76,6 +76,19 @@ upstream-nya 1:1 dari screenshot kanonik (Wikimedia Commons; efi-stub
 memang tidak punya menu). Template config upstream (`.config/`) ada di
 tiap paket.
 
+## Desktop (Pluto)
+
+Pluto adalah desktop environment Cosmos (`com.cosmos.pluto`, repo
+`cosmos-env/cosmos-pluto`): wallpaper pegunungan senja, rail kaca di kiri
+(jam, ikon aplikasi, sesi), launcher pencarian di tengah (tombol Search,
+Ctrl+K, atau Meta), dan window yang bisa diseret. Bawaannya: **Venus**
+(file manager — sidebar Places, breadcrumb, grid/list, membaca VFS asli
+lewat kernel bridge), **Calculator** (evaluator aman tanpa `eval()`),
+dan **Web Browser** (address bar + history + start page). Dari TTY:
+`os de start`; kembali ke TTY dari tombol Switch to TTY di Pluto
+(service tetap jalan). Paket Atlas-nya adalah snapshot portabel;
+implementasi kanoniknya di `src/de/`.
+
 ## Shell
 
 Default `zsh` (nama + prompt upstream `%m%#`, dirender `{host}%`). Tiap shell adalah

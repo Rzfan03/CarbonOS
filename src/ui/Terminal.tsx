@@ -9,7 +9,7 @@ import type { Tone } from "../shell/types";
 interface TerminalProps {
   spacenite: Spacenite;
   mode: RunMode;
-  onExit: (reason: "logout" | "reboot" | "poweroff") => void;
+  onExit: (reason: "logout" | "reboot" | "poweroff" | "de") => void;
 }
 
 interface Line {
@@ -75,7 +75,7 @@ export function Terminal(props: TerminalProps) {
     });
   };
 
-  const endSession = (reason: "logout" | "reboot" | "poweroff"): void => {
+  const endSession = (reason: "logout" | "reboot" | "poweroff" | "de"): void => {
     props.onExit(reason);
   };
 

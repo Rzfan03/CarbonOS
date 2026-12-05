@@ -3,12 +3,14 @@ import { BootScreen } from "./boot/BootScreen";
 import { SpaceBootLoader } from "./boot/SpaceBootLoader";
 import { Spacenite, type RunMode } from "./init/spacenite";
 import { kernel } from "./lib/bridge";
+import { Pluto } from "./de/Pluto";
 import { Terminal } from "./ui/Terminal";
 
 type Screen =
   | { kind: "space" }
   | { kind: "boot"; mode: RunMode; init: Spacenite }
   | { kind: "shutdown"; reason: "reboot" | "poweroff"; init: Spacenite }
+  | { kind: "de"; mode: RunMode; init: Spacenite }
   | { kind: "session"; mode: RunMode; init: Spacenite }
   | { kind: "halted"; reason: string };
 
@@ -70,9 +72,15 @@ export function App() {
     setScreen({ kind: "boot", mode, init: createInit(mode) });
   };
 
-  const exitSession = (reason: "logout" | "reboot" | "poweroff"): void => {
+  const exitSession = (reason: "logout" | "reboot" | "poweroff" | "de"): void => {
     const screenNow = screen();
-    const init = screenNow.kind === "session" ? screenNow.init : null;
+    const init =
+      screenNow.kind === "session" || screenNow.kind === "de" ? screenNow.init : null;
+    if (reason === "de") {
+      const mode = screenNow.kind === "session" ? screenNow.mode : "normal";
+      if (init) setScreen({ kind: "de", mode, init });
+      return;
+    }
     if (reason === "logout") {
       void init?.shutdown("logout").finally(() => setScreen({ kind: "space" }));
       return;
@@ -135,6 +143,26 @@ export function App() {
                     .finally(() => setScreen({ kind: "space" }));
                 } else {
                   setScreen({ kind: "halted", reason: "session powered off" });
+                }
+              }}
+            />
+          );
+        })()}
+      </Show>
+
+      <Show when={screen().kind === "de"}>
+        {(() => {
+          const screenNow = current();
+          if (screenNow.kind !== "de") return null;
+          const deInit = screenNow.init;
+          const deMode = screenNow.mode;
+          return (
+            <Pluto
+              onExit={(reason) => {
+                if (reason === "tty") {
+                  setScreen({ kind: "session", mode: deMode, init: deInit });
+                } else {
+                  setScreen({ kind: "shutdown", reason, init: deInit });
                 }
               }}
             />
