@@ -89,7 +89,10 @@ Pluto adalah desktop environment Cosmos (`com.cosmos.pluto`, repo
 Ctrl+K, atau Meta), dan window yang bisa diseret. Bawaannya: **Venus**
 (file manager — sidebar Places, breadcrumb, grid/list, membaca VFS asli
 lewat kernel bridge), **Calculator** (evaluator aman tanpa `eval()`),
-dan **Web Browser** (address bar + history + start page). Dari TTY:
+**Web Browser** (address bar + history + start page), **Dashboard**
+(jam, kalender+event, cuaca, notifikasi), **Ghostty** (terminal emulator:
+tabs, splits, tema, config `~/.config/ghostty/config`, shell Cosmos asli
+per pane), dan **Settings**. Dari TTY:
 `os de start`; kembali ke TTY dari tombol Switch to TTY di Pluto
 (service tetap jalan). Paket Atlas-nya adalah snapshot portabel;
 implementasi kanoniknya di `src/de/`. Launcher menampilkan aplikasi
@@ -100,9 +103,9 @@ tema (default **monochrome**), warna aksen, wallpaper (vortex foto
 default, pegunungan, aurora, solid, URL custom), opacity/blur kaca,
 posisi rail, widget jam/sesi, format 24 jam, dan animasi GSAP.
 Klasifikasi paket di launcher mengikuti `docs/linux-layers.md`:
-bootloader/kernel/shell adalah profil sistem — muncul di Settings
-(_system picker_ yang menulis file preferensi yang sama dengan TTY),
-bukan window; tool CLI membuka TTY. Berpindah DE ↔ TTY menjaga sesi
+bootloader/kernel/shell adalah profil lapisan bawah — tidak tampil di
+DE sama sekali (bukan launcher, bukan Settings), dipilih dari TTY;
+tool CLI membuka TTY. Settings Pluto hanya berisi pengaturan DE. Berpindah DE ↔ TTY menjaga sesi
 yang sama: Terminal tetap ter-mount tersembunyi di belakang Pluto,
 jadi tidak login ulang dan history/cwd utuh.
 

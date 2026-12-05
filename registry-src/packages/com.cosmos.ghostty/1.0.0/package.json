@@ -1,0 +1,22 @@
+{
+  "id": "com.cosmos.ghostty",
+  "name": "Ghostty",
+  "version": "1.0.0",
+  "kind": "tool",
+  "summary": "GPU-style terminal emulator for Cosmos: tabs, splits, themes, shell integration.",
+  "description": "Ghostty for Cosmos: tabs, splits, themes, scrollback, search and zoom over the real Cosmos shell. Config at ~/.config/ghostty/config. Run inside Pluto DE.",
+  "author": "Cosmos Project",
+  "license": "MIT",
+  "tags": [
+    "terminal",
+    "cli"
+  ],
+  "depends": {},
+  "conflicts": [],
+  "provides": [
+    "ghostty"
+  ],
+  "entry": "index.html",
+  "permissions": [],
+  "published": "2026-12-05"
+}

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Ghostty — Cosmos</title>
+<style>
+  body { margin:0; min-height:100vh; background:#000; color:#c6c6c6;
+    font:13px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+  main { max-width:72ch; margin:0 auto; padding:32px 24px; }
+  h1 { font-size:16px; color:#fff; font-weight:400; }
+  .term { border:1px solid rgba(255,255,255,.12); border-radius:12px; background:#282c34; padding:14px 16px; }
+  .term .bar { color:#8a8f98; font-size:11px; margin-bottom:8px; }
+  .term .prompt { color:#8ab4ff; }
+  pre { margin:0; white-space:pre-wrap; }
+  code { color:#e8edf5; }
+  p, li { color:#8a8a8a; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Ghostty 1.0.0 — terminal for Cosmos</h1>
+  <div class="term">
+    <div class="bar">Ghostty — Cosmos · tab 1 · split right</div>
+    <pre><span class="prompt">cosmos@cosmos:~$</span> atlas search ghostty
+com.cosmos.ghostty  1.0.0  tool
+<span class="prompt">cosmos@cosmos:~$</span> fastfetch
+<span class="prompt">cosmos@cosmos:~$</span> os de start</pre>
+  </div>
+  <p>Fast, feature-rich terminal: tabs, splits, themes, scrollback, search,
+  zoom and shell integration — opening in Pluto DE over the real Cosmos shell.
+  Config: <code>~/.config/ghostty/config</code> (upstream format, bundled in
+  <code>.config/ghostty/config</code>). Upstream:
+  <code>github.com/ghostty-org/ghostty</code> (MIT).</p>
+  <ul>
+    <li>ctrl+shift+t new tab · ctrl+shift+d/e split · ctrl+shift+w close</li>
+    <li>ctrl+shift+f search · ctrl+plus/minus zoom · ctrl+shift+c/v copy/paste</li>
+  </ul>
+</main>
+</body>
+</html>

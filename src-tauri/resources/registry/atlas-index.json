@@ -4,7 +4,7 @@
   "description": "The bootstrap registry that ships with Cosmos. Apps are real .atlas bundles, ready for the desktop session.",
   "maintainer": "Cosmos Project",
   "homepage": "https://cosmos.local",
-  "generatedAt": "2026-12-05T08:33:20.463Z",
+  "generatedAt": "2026-12-05T09:17:13.693Z",
   "packages": [
     {
       "id": "com.cosmos.calc",
@@ -108,6 +108,32 @@
       "artifact": "packages/com.cosmos.files-0.9.0.atlas",
       "sha256": "7c98d81d4131774f7ac5c4883ac338d6563e20f328fb89cfa042b98a3365b6ce",
       "size": 4027
+    },
+    {
+      "id": "com.cosmos.ghostty",
+      "name": "Ghostty",
+      "version": "1.0.0",
+      "kind": "tool",
+      "summary": "GPU-style terminal emulator for Cosmos: tabs, splits, themes, shell integration.",
+      "description": "Ghostty for Cosmos: tabs, splits, themes, scrollback, search and zoom over the real Cosmos shell. Config at ~/.config/ghostty/config. Run inside Pluto DE.",
+      "author": "Cosmos Project",
+      "license": "MIT",
+      "tags": [
+        "terminal",
+        "cli"
+      ],
+      "depends": {},
+      "conflicts": [],
+      "provides": [
+        "ghostty"
+      ],
+      "entry": "index.html",
+      "permissions": [],
+      "published": "2026-12-05",
+      "changelog": null,
+      "artifact": "packages/com.cosmos.ghostty-1.0.0.atlas",
+      "sha256": "722f32b78842711a43870052a11ce67cc5d13608917a6ed309365bef2c6f9478",
+      "size": 4449
     },
     {
       "id": "com.cosmos.notes",

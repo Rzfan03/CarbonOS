@@ -275,6 +275,17 @@ export function Terminal(props: TerminalProps) {
   };
 
   onMount(() => {
+    // Login Enter fallback: if the hidden input lost focus, Enter still logs in.
+    const onGlobalKey = (event: KeyboardEvent): void => {
+      if (event.key !== "Enter") return;
+      if (props.hidden || editor()) return;
+      if (stage() !== "login") return;
+      if (document.activeElement === inputTarget) return;
+      event.preventDefault();
+      void submit();
+    };
+    window.addEventListener("keydown", onGlobalKey);
+    onCleanup(() => window.removeEventListener("keydown", onGlobalKey));
     void shell.init();
     const start = async (): Promise<void> => {
       append("");

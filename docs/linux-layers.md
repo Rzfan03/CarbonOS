@@ -148,11 +148,12 @@ di atas subsistem grafis kernel (DRM/KMS).
 1. Paket **bootloader** (`com.cosmos.bootloader.*`) dan **kernel**
    (`com.cosmos.kernel.*`) adalah **profil lapisan bawah**, bukan aplikasi:
    tidak pernah dibuka sebagai window DE, tidak muncul sebagai "app" yang
-   bisa dijalankan. Posisinya di DE hanya sebagai pilihan di Settings
-   (menulis preferensi `~/.cosmos-bootloader` / `~/.cosmos-kernel`) —
-   sama seperti memilihnya dari TTY (`bootloader set`, `sys kernel set`).
+   bisa dijalankan, dan tidak tampil di launcher maupun Settings DE.
+   Mereka dipilih dari layernya sendiri lewat TTY (`bootloader set`,
+   `sys kernel set`, menulis `~/.cosmos-bootloader` / `~/.cosmos-kernel`).
 2. Paket **shell** (`com.cosmos.shell.*`) adalah profil lapisan TTY/shell:
-   dipilih lewat `os shell set` / Settings, tidak dibuka sebagai window.
+   dipilih lewat `os shell set` di TTY, tidak dibuka sebagai window dan
+   tidak muncul di DE.
 3. Paket **tool CLI** (eza, fastfetch) adalah utilitas User Space untuk
    TTY: di launcher DE tampil di grup Tools dengan aksi "buka di TTY",
    bukan window pura-pura.

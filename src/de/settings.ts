@@ -36,10 +36,16 @@ export interface PlutoSettings {
   customWallpaper: string;
   glassOpacity: number;
   blur: number;
+  windowRadius: number;
+  fontScale: number;
   railSide: "left" | "bottom";
+  barStyle: "main" | "dot";
   clock24: boolean;
   showClock: boolean;
   showSession: boolean;
+  showSearch: boolean;
+  showStatus: boolean;
+  launcherColumns: number;
   animations: boolean;
 }
 
@@ -50,10 +56,16 @@ export const DEFAULT_PLUTO_SETTINGS: PlutoSettings = {
   customWallpaper: "",
   glassOpacity: 0.38,
   blur: 12,
+  windowRadius: 12,
+  fontScale: 1,
   railSide: "left",
+  barStyle: "main",
   clock24: false,
   showClock: true,
   showSession: true,
+  showSearch: true,
+  showStatus: true,
+  launcherColumns: 3,
   animations: true,
 };
 
@@ -82,10 +94,16 @@ export function mergePlutoSettings(raw: unknown): PlutoSettings {
     customWallpaper: typeof obj.customWallpaper === "string" ? obj.customWallpaper : "",
     glassOpacity: clamp(obj.glassOpacity, 0.08, 0.85, base.glassOpacity),
     blur: clamp(obj.blur, 0, 32, base.blur),
+    windowRadius: clamp(obj.windowRadius, 4, 28, base.windowRadius),
+    fontScale: clamp(obj.fontScale, 0.85, 1.25, base.fontScale),
     railSide: obj.railSide === "bottom" ? "bottom" : "left",
+    barStyle: obj.barStyle === "dot" ? "dot" : "main",
     clock24: typeof obj.clock24 === "boolean" ? obj.clock24 : base.clock24,
     showClock: typeof obj.showClock === "boolean" ? obj.showClock : base.showClock,
     showSession: typeof obj.showSession === "boolean" ? obj.showSession : base.showSession,
+    showSearch: typeof obj.showSearch === "boolean" ? obj.showSearch : base.showSearch,
+    showStatus: typeof obj.showStatus === "boolean" ? obj.showStatus : base.showStatus,
+    launcherColumns: Math.round(clamp(obj.launcherColumns, 2, 5, base.launcherColumns)),
     animations: typeof obj.animations === "boolean" ? obj.animations : base.animations,
   };
 }

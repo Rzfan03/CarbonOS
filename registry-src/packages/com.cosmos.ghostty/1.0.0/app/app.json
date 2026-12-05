@@ -1,0 +1,7 @@
+{
+  "id": "com.cosmos.ghostty",
+  "name": "Ghostty",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "permissions": []
+}

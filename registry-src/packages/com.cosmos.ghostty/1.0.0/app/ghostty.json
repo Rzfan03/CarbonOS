@@ -1,0 +1,33 @@
+{
+  "tool": "ghostty",
+  "upstream": "https://github.com/ghostty-org/ghostty",
+  "upstream_license": "MIT",
+  "defaults": {
+    "theme": "default",
+    "font_family": "JetBrains Mono Variable, monospace (Cosmos bundled font)",
+    "font_size": 13,
+    "cursor_style": "block",
+    "scrollback_lines": 2000,
+    "window_padding": "8x6 px (Cosmos adaptation)"
+  },
+  "features": [
+    "tabs (ctrl+shift+t, ctrl+shift+w closes surface)",
+    "splits right/down (ctrl+shift+d / ctrl+shift+e)",
+    "themes by config name (built-in palettes)",
+    "scrollback with wheel + search (ctrl+shift+f)",
+    "zoom in/out/reset (ctrl+plus/minus/0)",
+    "copy/paste (ctrl+shift+c/v) with mouse selection",
+    "clickable links (ctrl+click opens in Web Browser)",
+    "shell integration: prompt marks via Cosmos shell prompt, real Shell per pane",
+    "config file ~/.config/ghostty/config in upstream key = value format, custom keybinds"
+  ],
+  "config": {
+    "path": "~/.config/ghostty/config",
+    "format": "key = value per line, # comments"
+  },
+  "deviations": [
+    "Native Zig + GPU (Metal/OpenGL) core and real PTY cannot run inside the Tauri webview; the VT behaviour, panes and shell are replicated in TypeScript (SolidJS) over the Cosmos shell.",
+    "Kitty graphics/keyboard protocols and ligature shaping beyond the browser font are not reproduced."
+  ],
+  "description": "Ghostty terminal emulator for Cosmos, replicated in SolidJS over the real Cosmos shell."
+}

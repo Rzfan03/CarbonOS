@@ -1,4 +1,4 @@
-import { For, Show, createMemo, createSignal } from "solid-js";
+import { For, Show, createMemo, createSignal, onCleanup, onMount } from "solid-js";
 import { ArrowLeft, ArrowRight, ExternalLink, Globe, Lock, Plus, RotateCw, Search, X } from "lucide-solid";
 
 function normalizeUrl(raw: string): string {
@@ -57,6 +57,15 @@ export function BrowserApp() {
     const history = [...tab.history.slice(0, tab.cursor + 1), target];
     patchActive({ history, cursor: history.length - 1, address: target });
   };
+
+  onMount(() => {
+    const onOpenUrl = (event: Event): void => {
+      const detail = (event as CustomEvent<string>).detail;
+      if (typeof detail === "string" && detail) navigate(detail);
+    };
+    window.addEventListener("cosmos:open-url", onOpenUrl);
+    onCleanup(() => window.removeEventListener("cosmos:open-url", onOpenUrl));
+  });
 
   const go = (delta: number): void => {
     const tab = active();

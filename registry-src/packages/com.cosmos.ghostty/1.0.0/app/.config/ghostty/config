@@ -1,0 +1,22 @@
+# Ghostty config for Cosmos — ~/.config/ghostty/config
+# Format mirrors upstream Ghostty: key = value per line, # comments.
+# Keys/behaviour replicate upstream defaults; see app/ghostty.json.
+
+theme = default
+font-family = "JetBrains Mono Variable", monospace
+font-size = 13
+cursor-style = block
+cursor-style-blink = true
+scrollback-lines = 2000
+window-padding-x = 8
+window-padding-y = 6
+
+keybind = ctrl+shift+t=new_tab
+keybind = ctrl+shift+d=new_split:right
+keybind = ctrl+shift+e=new_split:down
+keybind = ctrl+shift+w=close_surface
+keybind = ctrl+shift+f=search:all
+keybind = ctrl+plus=increase_font_size:1
+keybind = ctrl+minus=decrease_font_size:1
+keybind = ctrl+shift+c=copy_to_clipboard
+keybind = ctrl+shift+v=paste_from_clipboard

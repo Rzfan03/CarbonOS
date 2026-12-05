@@ -3,6 +3,7 @@ import { BootScreen } from "./boot/BootScreen";
 import { SpaceBootLoader } from "./boot/SpaceBootLoader";
 import { Spacenite, type RunMode } from "./init/spacenite";
 import { kernel } from "./lib/bridge";
+import { OrbitGreeter } from "./de/OrbitGreeter";
 import { Pluto } from "./de/Pluto";
 import { Terminal } from "./ui/Terminal";
 
@@ -11,6 +12,7 @@ type Screen =
   | { kind: "boot"; mode: RunMode; init: Spacenite }
   | { kind: "shutdown"; reason: "reboot" | "poweroff"; init: Spacenite }
   | { kind: "de"; mode: RunMode; init: Spacenite }
+  | { kind: "login"; mode: RunMode; init: Spacenite }
   | { kind: "session"; mode: RunMode; init: Spacenite }
   | { kind: "halted"; reason: string };
 
@@ -63,6 +65,20 @@ async function clearRebootCaches(): Promise<void> {
   }
 }
 
+/** True when the orbit-login-manager Atlas package is installed. */
+async function orbitLoginManagerInstalled(): Promise<boolean> {
+  try {
+    const db = JSON.parse(await kernel.read("/var/atlas/db/installed.json")) as {
+      packages?: Record<string, unknown>;
+    };
+    if (!db.packages?.["com.cosmos.orbit-login-manager"]) return false;
+    const version = (await kernel.read("/apps/com.cosmos.orbit-login-manager/current")).trim();
+    return version.length > 0;
+  } catch {
+    return false;
+  }
+}
+
 export function App() {
   const [screen, setScreen] = createSignal<Screen>({ kind: "space" });
 
@@ -75,10 +91,17 @@ export function App() {
   const exitSession = (reason: "logout" | "reboot" | "poweroff" | "de"): void => {
     const screenNow = screen();
     const init =
-      screenNow.kind === "session" || screenNow.kind === "de" ? screenNow.init : null;
+      screenNow.kind === "session" || screenNow.kind === "de" || screenNow.kind === "login"
+        ? screenNow.init
+        : null;
     if (reason === "de") {
       const mode = screenNow.kind === "session" ? screenNow.mode : "normal";
-      if (init) setScreen({ kind: "de", mode, init });
+      if (!init) return;
+      void orbitLoginManagerInstalled().then((installed) => {
+        setScreen(
+          installed ? { kind: "login", mode, init } : { kind: "de", mode, init },
+        );
+      });
       return;
     }
     if (reason === "logout") {
@@ -150,6 +173,24 @@ export function App() {
         })()}
       </Show>
 
+      <Show when={screen().kind === "login"}>
+        {(() => {
+          const screenNow = current();
+          if (screenNow.kind !== "login") return null;
+          const loginInit = screenNow.init;
+          const loginMode = screenNow.mode;
+          return (
+            <OrbitGreeter
+              onLogin={() => setScreen({ kind: "de", mode: loginMode, init: loginInit })}
+              onSwitchTty={() => setScreen({ kind: "session", mode: loginMode, init: loginInit })}
+              onPowerOff={() =>
+                setScreen({ kind: "shutdown", reason: "poweroff", init: loginInit })
+              }
+            />
+          );
+        })()}
+      </Show>
+
       <Show when={screen().kind === "de"}>
         {(() => {
           const screenNow = current();
@@ -158,11 +199,20 @@ export function App() {
           const deMode = screenNow.mode;
           return (
             <Pluto
+              spacenite={deInit}
               onExit={(reason) => {
                 if (reason === "tty") {
                   setScreen({ kind: "session", mode: deMode, init: deInit });
                 } else if (reason === "logout") {
                   exitSession("logout");
+                } else if (reason === "lock") {
+                  void orbitLoginManagerInstalled().then((installed) => {
+                    setScreen(
+                      installed
+                        ? { kind: "login", mode: deMode, init: deInit }
+                        : { kind: "session", mode: deMode, init: deInit },
+                    );
+                  });
                 } else {
                   setScreen({ kind: "shutdown", reason, init: deInit });
                 }
@@ -172,19 +222,19 @@ export function App() {
         })()}
       </Show>
 
-      <Show when={screen().kind === "session" || screen().kind === "de"}>
+      <Show when={screen().kind === "session" || screen().kind === "de" || screen().kind === "login"}>
         {(() => {
           const screenNow = current();
-          if (screenNow.kind !== "session" && screenNow.kind !== "de") return null;
+          if (screenNow.kind !== "session" && screenNow.kind !== "de" && screenNow.kind !== "login") return null;
           // Keep the TTY mounted (hidden) while Pluto is shown, so going
           // back to the TTY continues the same logged-in shell session.
           return (
-            <div class={screenNow.kind === "de" ? "hidden h-full" : "h-full"}>
+            <div class={screenNow.kind === "session" ? "h-full" : "hidden h-full"}>
               <Terminal
                 spacenite={screenNow.init}
                 mode={screenNow.mode}
                 onExit={exitSession}
-                hidden={screenNow.kind === "de"}
+                hidden={screenNow.kind !== "session"}
               />
             </div>
           );
