@@ -31,7 +31,7 @@ export function classifyInstalledApp(pkg: { id: string; kind: string }): Install
   return "cli";
 }
 
-/** Read Atlas installed DB + current pointers; skip Pluto itself. */
+/** Read Atlas installed DB + current pointers; skip the DE itself. */
 export async function loadInstalledApps(): Promise<InstalledAppInfo[]> {
   if (!bridgeAvailable()) return [];
   let db: { packages?: Record<string, { name?: string; kind?: string; version?: string; entry?: string; size?: number }> };
@@ -42,7 +42,7 @@ export async function loadInstalledApps(): Promise<InstalledAppInfo[]> {
   }
   const apps: InstalledAppInfo[] = [];
   for (const [id, pkg] of Object.entries(db.packages ?? {})) {
-    if (id === "com.cosmos.pluto") continue;
+    if (id === "com.cosmos.pluto" || id === "com.cosmos.kde") continue;
     let version = pkg.version ?? "";
     try {
       version = (await kernel.read(`/apps/${id}/current`)).trim() || version;

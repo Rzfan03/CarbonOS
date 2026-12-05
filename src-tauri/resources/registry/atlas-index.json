@@ -4,7 +4,7 @@
   "description": "The bootstrap registry that ships with Cosmos. Apps are real .atlas bundles, ready for the desktop session.",
   "maintainer": "Cosmos Project",
   "homepage": "https://cosmos.local",
-  "generatedAt": "2026-12-05T09:17:13.693Z",
+  "generatedAt": "2026-12-05T09:59:40.225Z",
   "packages": [
     {
       "id": "com.cosmos.calc",
@@ -134,6 +134,32 @@
       "artifact": "packages/com.cosmos.ghostty-1.0.0.atlas",
       "sha256": "722f32b78842711a43870052a11ce67cc5d13608917a6ed309365bef2c6f9478",
       "size": 4449
+    },
+    {
+      "id": "com.cosmos.kde",
+      "name": "KDE",
+      "version": "1.0.0",
+      "kind": "app",
+      "summary": "KDE Plasma-style desktop for Cosmos: panel, Kickoff, Dolphin, Konsole, Discover, Breeze theme.",
+      "description": "KDE desktop environment for Cosmos (standalone, not a Pluto theme): Plasma panel with Kickoff launcher and task manager, Dolphin files, KCalc, Konsole terminal, Kate editor, Discover software center and System Settings in Breeze style.",
+      "author": "Cosmos Project",
+      "license": "MIT",
+      "tags": [
+        "desktop",
+        "de"
+      ],
+      "depends": {},
+      "conflicts": [],
+      "provides": [
+        "kde"
+      ],
+      "entry": "index.html",
+      "permissions": [],
+      "published": "2026-12-05",
+      "changelog": null,
+      "artifact": "packages/com.cosmos.kde-1.0.0.atlas",
+      "sha256": "85904b8e9d90e2c0846d9f40e342793260bea108ee01a520e6bf5c90ba4c26c7",
+      "size": 151054
     },
     {
       "id": "com.cosmos.notes",

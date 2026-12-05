@@ -1,0 +1,7 @@
+{
+  "id": "com.cosmos.kde",
+  "name": "KDE",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "permissions": []
+}

@@ -140,8 +140,8 @@ di atas subsistem grafis kernel (DRM/KMS).
 | Init (PID 1) | Spacenite (`src/init/spacenite.ts`) | Tidak — mematikannya menghentikan sesi |
 | TTY + getty + shell | Terminal tty1 (`src/ui/Terminal.tsx`) + shell TS (`src/shell/`) | Paralel: DE membuka TTY lewat Switch to TTY; shell adalah profil (`os shell set`) |
 | Display manager | Belum ada (login masih di tty1) | — |
-| Display server / WM | Belum ada: Pluto merangkap keduanya di webview Tauri | Ya (User Space) |
-| DE | Pluto (`src/de/`): rail, launcher, window layer | Ya — kumpulan aplikasi User Space |
+| Display server / WM | Belum ada: KDE merangkap keduanya di webview Tauri | Ya (User Space) |
+| DE | KDE (`src/kde/`): panel Plasma, Kickoff, window layer | Ya — kumpulan aplikasi User Space |
 
 ### Aturan turunannya (jangan dilanggar)
 
@@ -158,7 +158,7 @@ di atas subsistem grafis kernel (DRM/KMS).
    TTY: di launcher DE tampil di grup Tools dengan aksi "buka di TTY",
    bukan window pura-pura.
 4. Yang boleh menjadi **window DE** hanya aplikasi User Space berkind
-   `app` (Venus, Calculator, Browser bawaan Pluto, dan bundle Atlas
-   berkind app lain). `lib`/`theme` tidak pernah launchable.
+   `app` (Dolphin, KCalc, Konsole, Kate, Discover bawaan KDE, dan bundle
+   Atlas berkind app lain). `lib`/`theme` tidak pernah launchable.
 5. DE berjalan di User Space: ia hanya boleh meminta layanan lewat
    bridge/syscall kernel (baca VFS, dsb.), tidak pernah menyentuh Ring 0.

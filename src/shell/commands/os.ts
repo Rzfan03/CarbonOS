@@ -5,7 +5,7 @@ import { parseArgs, requireArgs } from "./util";
 
 const DOMAIN_ORDER = ["fs", "text", "pack", "sys", "user", "perm", "net", "os", "atlas"];
 
-export const DE_PREF_PATH = "/home/cosmos/.cosmos-pluto";
+export const DE_PREF_PATH = "/home/cosmos/.cosmos-de";
 
 export const osCommands: CommandSpec[] = [
   {
@@ -321,22 +321,22 @@ export const osCommands: CommandSpec[] = [
     name: "os de",
     domain: "os",
     aliases: ["de"],
-    summary: "Desktop environment: list, select, or start Pluto.",
+    summary: "Desktop environment: list, select, or start KDE.",
     usage: "os de [list|current|set <name>|start]",
     detail:
-      "Pluto is the Cosmos desktop environment (Atlas package com.cosmos.pluto) with Venus file manager, Calculator and Web Browser. `set` persists the selection to ~/.cosmos-pluto; `start` opens Pluto now (return via its Switch to TTY button; services keep running). `tty` selects no desktop.",
-    examples: ["os de list", "os de set pluto", "os de start"],
+      "KDE is the Cosmos desktop environment (Atlas package com.cosmos.kde): Plasma-style panel and Kickoff launcher with Dolphin, KCalc, Konsole, Kate and Discover. `set` persists ~/.cosmos-de; `start` opens it now (back to TTY via Switch to TTY; services keep running, no re-login). `tty` selects no desktop.",
+    examples: ["os de list", "os de set kde", "os de start"],
     async run(ctx) {
       const action = ctx.argv[0] ?? "current";
       if (action === "list") {
-        ctx.write("pluto  Pluto desktop (Venus files, Calculator, Web Browser)\ntty    TTY only (no desktop)");
+        ctx.write("kde    KDE desktop (Dolphin, KCalc, Konsole, Discover)\ntty    TTY only (no desktop)");
         return;
       }
       if (action === "current") {
         let saved = "tty";
         try {
           const raw = (await kernel.read(DE_PREF_PATH)).trim().toLowerCase();
-          if (raw === "pluto" || raw === "tty") saved = raw;
+          if (raw === "kde" || raw === "tty") saved = raw;
         } catch {
           // no preference stored
         }
@@ -345,13 +345,13 @@ export const osCommands: CommandSpec[] = [
       }
       if (action === "set") {
         const name = (ctx.argv[1] ?? "").trim().toLowerCase();
-        if (!name) throw new CommandError("usage: os de set <pluto|tty>", 2);
-        if (name !== "pluto" && name !== "tty") {
-          throw new CommandError(`unknown desktop ${name}; use pluto or tty`, 2);
+        if (!name) throw new CommandError("usage: os de set <kde|tty>", 2);
+        if (name !== "kde" && name !== "tty") {
+          throw new CommandError(`unknown desktop ${name}; use kde or tty`, 2);
         }
         await kernel.writeAtomic(DE_PREF_PATH, `${name}\n`);
         ctx.ok(`de ${name}`);
-        ctx.dim(name === "pluto" ? "start it with `os de start`" : "tty will be the session surface");
+        ctx.dim(name === "kde" ? "start it with `os de start`" : "tty will be the session surface");
         return;
       }
       if (action === "start") {

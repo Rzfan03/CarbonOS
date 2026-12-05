@@ -3,8 +3,8 @@ import { BootScreen } from "./boot/BootScreen";
 import { SpaceBootLoader } from "./boot/SpaceBootLoader";
 import { Spacenite, type RunMode } from "./init/spacenite";
 import { kernel } from "./lib/bridge";
-import { OrbitGreeter } from "./de/OrbitGreeter";
-import { Pluto } from "./de/Pluto";
+import { OrbitGreeter } from "./kde/OrbitGreeter";
+import { KdeDesktop } from "./kde/KdeDesktop";
 import { Terminal } from "./ui/Terminal";
 
 type Screen =
@@ -48,7 +48,7 @@ function createInit(mode: RunMode): Spacenite {
   return init;
 }
 
-/** Text-mode Cosmos: SpaceBootLoader -> kernel boot log -> tty1. No desktop GUI. */
+/** Text-mode Cosmos: SpaceBootLoader -> boot log -> tty1/KDE. No desktop GUI in TTY layer. */
 /** Volatile caches a real reboot would drop from RAM/disk: Atlas artifact cache + temp extraction dir. */
 async function clearRebootCaches(): Promise<void> {
   for (const dir of ["/var/atlas/cache", "/var/atlas/tmp"]) {
@@ -198,7 +198,7 @@ export function App() {
           const deInit = screenNow.init;
           const deMode = screenNow.mode;
           return (
-            <Pluto
+            <KdeDesktop
               spacenite={deInit}
               onExit={(reason) => {
                 if (reason === "tty") {
@@ -226,7 +226,7 @@ export function App() {
         {(() => {
           const screenNow = current();
           if (screenNow.kind !== "session" && screenNow.kind !== "de" && screenNow.kind !== "login") return null;
-          // Keep the TTY mounted (hidden) while Pluto is shown, so going
+          // Keep the TTY mounted (hidden) while the KDE desktop is shown, so going
           // back to the TTY continues the same logged-in shell session.
           return (
             <div class={screenNow.kind === "session" ? "h-full" : "hidden h-full"}>

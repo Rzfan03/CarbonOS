@@ -55,7 +55,7 @@ const DEMO: Record<string, VenusEntry[]> = {
     { name: "welcome.md", path: "/home/cosmos/welcome.md", kind: "file", size: 612, modified: null, mode: 0o644, linkTarget: null },
   ],
   "/apps": [
-    { name: "com.cosmos.pluto", path: "/apps/com.cosmos.pluto", kind: "dir", size: 0, modified: null, mode: 0o755, linkTarget: null },
+    { name: "com.cosmos.kde", path: "/apps/com.cosmos.kde", kind: "dir", size: 0, modified: null, mode: 0o755, linkTarget: null },
     { name: "com.cosmos.eza", path: "/apps/com.cosmos.eza", kind: "dir", size: 0, modified: null, mode: 0o755, linkTarget: null },
   ],
 };
@@ -73,7 +73,7 @@ type Dialog =
   | { mode: "rename"; value: string; target: VenusEntry }
   | null;
 
-export function VenusApp(props: { onOpenFile?: (path: string, name: string) => void }) {
+export function DolphinApp(props: { onOpenFile?: (path: string, name: string) => void }) {
   const [cwd, setCwd] = createSignal("/home/cosmos");
   const [entries, setEntries] = createSignal<VenusEntry[]>([]);
   const [rawEntries, setRawEntries] = createSignal<VenusEntry[]>([]);
@@ -244,7 +244,7 @@ export function VenusApp(props: { onOpenFile?: (path: string, name: string) => v
               class={`flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[13px] transition-colors ${
                 cwd() === place.path ? "text-white" : "text-white/60 hover:bg-white/[0.05] hover:text-white"
               }`}
-              style={cwd() === place.path ? { background: "color-mix(in srgb, var(--pluto-accent, #e8e8e8) 16%, transparent)" } : undefined}
+              style={cwd() === place.path ? { background: "color-mix(in srgb, var(--kde-accent, #e8e8e8) 16%, transparent)" } : undefined}
               onClick={() => void load(place.path)}
             >
               <Home size={14} class="shrink-0 opacity-70" />

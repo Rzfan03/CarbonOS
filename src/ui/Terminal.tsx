@@ -10,7 +10,7 @@ interface TerminalProps {
   spacenite: Spacenite;
   mode: RunMode;
   onExit: (reason: "logout" | "reboot" | "poweroff" | "de") => void;
-  /** True while Pluto covers the TTY; returning refocuses the input without remounting. */
+  /** True while the KDE desktop covers the TTY; returning refocuses the input without remounting. */
   hidden?: boolean;
 }
 

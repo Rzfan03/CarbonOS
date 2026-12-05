@@ -1,7 +1,7 @@
 import { Show, createSignal, onMount } from "solid-js";
 import { bridgeAvailable, kernel } from "../../lib/bridge";
 
-export function TextEditorApp(props: { path: string; name: string }) {
+export function KateApp(props: { path: string; name: string }) {
   const [content, setContent] = createSignal("");
   const [status, setStatus] = createSignal("Loading…");
   const demo = !bridgeAvailable();

@@ -5,7 +5,7 @@ import { Power, TerminalSquare } from "lucide-solid";
  * Orbit login manager screen (native replica of the
  * com.cosmos.orbit-login-manager Atlas package): ASCII particle black hole
  * on the left, login panel on the right. Shown by `os de start` when the
- * package is installed, before Pluto starts.
+ * package is installed, before the KDE desktop starts.
  */
 export function OrbitGreeter(props: {
   onLogin: () => void;

@@ -81,33 +81,21 @@ upstream-nya 1:1 dari screenshot kanonik (Wikimedia Commons; efi-stub
 memang tidak punya menu). Template config upstream (`.config/`) ada di
 tiap paket.
 
-## Desktop (Pluto)
+## Desktop (KDE)
 
-Pluto adalah desktop environment Cosmos (`com.cosmos.pluto`, repo
-`cosmos-env/cosmos-pluto`): wallpaper pegunungan senja, rail kaca di kiri
-(jam, ikon aplikasi, sesi), launcher pencarian di tengah (tombol Search,
-Ctrl+K, atau Meta), dan window yang bisa diseret. Bawaannya: **Venus**
-(file manager — sidebar Places, breadcrumb, grid/list, membaca VFS asli
-lewat kernel bridge), **Calculator** (evaluator aman tanpa `eval()`),
-**Web Browser** (address bar + history + start page), **Dashboard**
-(jam, kalender+event, cuaca, notifikasi), **Ghostty** (terminal emulator:
-tabs, splits, tema, config `~/.config/ghostty/config`, shell Cosmos asli
-per pane), dan **Settings**. Dari TTY:
-`os de start`; kembali ke TTY dari tombol Switch to TTY di Pluto
-(service tetap jalan). Paket Atlas-nya adalah snapshot portabel;
-implementasi kanoniknya di `src/de/`. Launcher menampilkan aplikasi
-bawaan **dan semua paket Atlas yang terinstall** (dari DB Atlas +
-`/apps/<id>/current`) — klik untuk membukanya di window. Kustomisasi
-penuh lewat Settings (persisten di `~/.config/pluto/settings.json`):
-tema (default **monochrome**), warna aksen, wallpaper (vortex foto
-default, pegunungan, aurora, solid, URL custom), opacity/blur kaca,
-posisi rail, widget jam/sesi, format 24 jam, dan animasi GSAP.
-Klasifikasi paket di launcher mengikuti `docs/linux-layers.md`:
-bootloader/kernel/shell adalah profil lapisan bawah — tidak tampil di
-DE sama sekali (bukan launcher, bukan Settings), dipilih dari TTY;
-tool CLI membuka TTY. Settings Pluto hanya berisi pengaturan DE. Berpindah DE ↔ TTY menjaga sesi
-yang sama: Terminal tetap ter-mount tersembunyi di belakang Pluto,
-jadi tidak login ulang dan history/cwd utuh.
+KDE adalah desktop environment Cosmos (`com.cosmos.kde`, repo
+`cosmos-env/cosmos-kde`): panel Plasma di bawah (Kickoff, task manager,
+system tray, jam+kalender), wallpaper banana dari KDE Linux, ikon dan
+skema warna **Breeze** resmi. Bawaannya: **Dolphin** (file manager),
+**KCalc**, **Konsole** (terminal: tabs, splits, tema, config
+`~/.config/kde/konsolerc`), **Kate** (editor), **Discover** (software
+center Atlas), dan **System Settings** (Appearance, Wallpaper, Panel,
+Widgets, Fonts & motion, Applications, About). Dari TTY: `os de start`;
+bila `orbit-login-manager` terinstall, greeter orbit muncul dulu.
+Kembali ke TTY dari Kickoff/tray tanpa login ulang — sesi TTY tetap
+ter-mount di belakang DE. Kustomisasi (tema Breeze, aksen, wallpaper,
+panel, widget, skala font, animasi GSAP) persisten di
+`~/.config/kde/kde-settings.json`.
 
 ## Shell
 

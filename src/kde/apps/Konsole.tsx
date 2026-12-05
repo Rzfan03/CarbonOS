@@ -6,7 +6,7 @@ import { registerAll, Shell } from "../../shell";
 import type { Tone } from "../../shell/types";
 
 /**
- * Ghostty for Cosmos — a terminal emulator window: tabs, splits, themes,
+ * Konsole for Cosmos — a terminal emulator window: tabs, splits, themes,
  * scrollback, search, zoom, shell integration and the upstream
  * `key = value` config file, backed by the real Cosmos shell in each pane.
  * The native Zig/GPU/PTY core cannot run in a webview, so the VT behaviour
@@ -125,6 +125,33 @@ export function parseGhosttyConfig(text: string): GhosttyConfig {
   return cfg;
 }
 
+/** Minimal konsolerc (INI) reader: [General] ColorScheme, [Konsole] Font=Family,Size. */
+export function parseKonsoleRc(text: string): GhosttyConfig {
+  const cfg: GhosttyConfig = { ...DEFAULT_CONFIG, keybinds: {} };
+  let section = "";
+  for (const rawLine of text.split("\n")) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith("#") || line.startsWith(";")) continue;
+    if (line.startsWith("[") && line.endsWith("]")) {
+      section = line.slice(1, -1).trim();
+      continue;
+    }
+    const eq = line.indexOf("=");
+    if (eq < 0) continue;
+    const key = line.slice(0, eq).trim();
+    const value = line.slice(eq + 1).trim();
+    if (section === "General" && key === "ColorScheme") {
+      cfg.theme = value === "BreezeLight" || value === "BreezeClassic" ? "paper" : "default";
+    } else if (section === "Konsole" && key === "Font") {
+      const parts = value.split(",");
+      const size = Number(parts[parts.length - 1]);
+      if (Number.isFinite(size) && size > 0) cfg.fontSize = Math.min(32, Math.max(8, size));
+      if (parts[0]) cfg.fontFamily = `"${parts[0].trim()}", monospace`;
+    }
+  }
+  return cfg;
+}
+
 interface GhosttyProps {
   spacenite: Spacenite;
   onOpenUrl?: (url: string) => void;
@@ -133,7 +160,7 @@ interface GhosttyProps {
 let paneSeq = 0;
 let tabSeq = 0;
 
-export function GhosttyApp(props: GhosttyProps) {
+export function KonsoleApp(props: GhosttyProps) {
   const [config, setConfig] = createSignal<GhosttyConfig>({ ...DEFAULT_CONFIG });
   const [tabs, setTabs] = createSignal<Array<{ id: number; panes: Pane[]; layout: "single" | "cols" | "rows"; focused: number }>>([]);
   const [activeTabId, setActiveTabId] = createSignal(0);
@@ -525,11 +552,17 @@ export function GhosttyApp(props: GhosttyProps) {
   onMount(() => {
     void (async () => {
       try {
-        const parsed = parseGhosttyConfig(await kernel.read("/home/cosmos/.config/ghostty/config"));
+        const parsed = parseKonsoleRc(await kernel.read("/home/cosmos/.config/kde/konsolerc"));
         setConfig(parsed);
         setFontSize(parsed.fontSize);
       } catch {
-        // built-in defaults
+        try {
+          const parsed = parseGhosttyConfig(await kernel.read("/home/cosmos/.config/ghostty/config"));
+          setConfig(parsed);
+          setFontSize(parsed.fontSize);
+        } catch {
+          // built-in defaults
+        }
       }
       if (tabs().length === 0) addTab();
       measure();
@@ -667,7 +700,7 @@ export function GhosttyApp(props: GhosttyProps) {
           padding: `${config().padY}px ${config().padX}px`,
         }}
         tabindex="0"
-        aria-label="Ghostty terminal"
+        aria-label="Konsole terminal"
         onKeyDown={onKeyDown}
         onPointerDown={(event) => onGridPointerDown(event, pane)}
         onClick={(event) => onGridClick(event, pane)}

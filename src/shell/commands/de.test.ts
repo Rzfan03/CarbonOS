@@ -40,18 +40,18 @@ describe("os de", () => {
     vi.mocked(kernel.read).mockImplementation(async () => "");
   });
 
-  it("lists pluto and tty", async () => {
+  it("lists kde and tty", async () => {
     const { ctx, out } = fakeContext(["list"]);
     await spec.run(ctx);
     const text = out.join("\n");
-    expect(text).toContain("pluto");
+    expect(text).toContain("kde");
     expect(text).toContain("tty");
   });
 
-  it("set pluto persists the preference", async () => {
-    const { ctx } = fakeContext(["set", "pluto"]);
+  it("set kde persists the preference", async () => {
+    const { ctx } = fakeContext(["set", "kde"]);
     await spec.run(ctx);
-    expect(vi.mocked(kernel.writeAtomic)).toHaveBeenCalledWith(DE_PREF_PATH, "pluto\n");
+    expect(vi.mocked(kernel.writeAtomic)).toHaveBeenCalledWith(DE_PREF_PATH, "kde\n");
   });
 
   it("set rejects unknown desktops without writing", async () => {
@@ -71,9 +71,9 @@ describe("os de", () => {
     await spec.run(a.ctx);
     expect(a.out.join("\n")).toContain("tty");
 
-    vi.mocked(kernel.read).mockImplementation(async () => "pluto\n");
+    vi.mocked(kernel.read).mockImplementation(async () => "kde\n");
     const b = fakeContext(["current"]);
     await spec.run(b.ctx);
-    expect(b.out.join("\n")).toContain("pluto");
+    expect(b.out.join("\n")).toContain("kde");
   });
 });

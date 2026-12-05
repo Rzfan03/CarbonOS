@@ -119,7 +119,7 @@ const KEYS = [
   "0", ".", "%", "=",
 ];
 
-export function CalculatorApp() {
+export function KCalcApp() {
   const [expr, setExpr] = createSignal("");
   const [result, setResult] = createSignal<string | null>(null);
   const [failed, setFailed] = createSignal(false);
@@ -192,7 +192,7 @@ export function CalculatorApp() {
                     ? "bg-white/[0.07] text-white/80 hover:bg-white/[0.12]"
                     : "bg-white/[0.04] text-white hover:bg-white/[0.10]"
             }`}
-            style={key === "=" ? { background: "var(--pluto-accent, #c6c6c6)" } : undefined}
+            style={key === "=" ? { background: "var(--kde-accent, #c6c6c6)" } : undefined}
             onClick={() => press(key)}
           >
             {key}
