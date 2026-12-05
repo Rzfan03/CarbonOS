@@ -44,6 +44,22 @@ function createInit(mode: RunMode): Spacenite {
 }
 
 /** Text-mode Cosmos: SpaceBootLoader -> kernel boot log -> tty1. No desktop GUI. */
+/** Volatile caches a real reboot would drop from RAM/disk: Atlas artifact cache + temp extraction dir. */
+async function clearRebootCaches(): Promise<void> {
+  for (const dir of ["/var/atlas/cache", "/var/atlas/tmp"]) {
+    try {
+      await kernel.remove(dir, true);
+    } catch {
+      // already gone
+    }
+    try {
+      await kernel.mkdir(dir);
+    } catch {
+      // recreated lazily by ensureBootstrap otherwise
+    }
+  }
+}
+
 export function App() {
   const [screen, setScreen] = createSignal<Screen>({ kind: "space" });
 
@@ -58,6 +74,20 @@ export function App() {
     const init = screenNow.kind === "session" ? screenNow.init : null;
     if (reason === "logout") {
       void init?.shutdown("logout").finally(() => setScreen({ kind: "space" }));
+      return;
+    }
+    if (reason === "reboot") {
+      // Real reboot semantics: await stage-3 shutdown, drop volatile
+      // caches, only then hand back to the bootloader for a fresh boot.
+      void (async () => {
+        try {
+          await init?.shutdown("reboot");
+        } catch {
+          // shutdown must not block the reboot
+        }
+        await clearRebootCaches().catch(() => undefined);
+        setScreen({ kind: "space" });
+      })();
       return;
     }
     void init?.shutdown(reason);

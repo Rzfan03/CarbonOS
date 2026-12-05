@@ -24,6 +24,12 @@ Catatan jujur soal stack:
 - **WASM** belum dipakai: kernel Rust jalan native di proses host Tauri,
   bukan wasm. Rencana wasm hanya bila kernel perlu pindah ke browser murni.
 
+`sys reboot` (alias `reboot`, dengan atau tanpa `--yes`) berperilaku
+seperti reboot asli: stage 3 Spacenite ditunggu selesai, cache volatile
+(`/var/atlas/cache`, `/var/atlas/tmp`) dibersihkan, lalu kembali ke
+SpaceBootLoader untuk boot baru. Data persisten (home, history, aplikasi
+terpasang, checkout registry) tidak ikut terhapus.
+
 ## Identitas sistem (penting)
 
 Yang terdeteksi sebagai OS adalah **Cosmos**, bukan OS host Tauri:

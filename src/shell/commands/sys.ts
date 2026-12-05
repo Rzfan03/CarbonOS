@@ -672,14 +672,11 @@ export const sysCommands: CommandSpec[] = [
     name: "sys reboot",
     domain: "sys",
     aliases: ["reboot"],
-    summary: "Restart Cosmos through Space.",
-    usage: "sys reboot --yes",
-    detail: "Stops every Spacenite service, then returns to the Space bootloader. The host is not rebooted.",
+    summary: "Restart Cosmos from the Space bootloader.",
+    usage: "sys reboot [--yes]",
+    detail:
+      "Like a real reboot: Spacenite stage 3 stops every service and is awaited, volatile caches (/var/atlas/cache, /var/atlas/tmp) are cleared, then the session returns to SpaceBootLoader for a fresh boot. Persistent data (home, history, installed apps, registry checkouts) survives, as on a real machine. --yes is accepted for compatibility; plain `reboot` works too. The host is not rebooted.",
     run(ctx) {
-      if (!ctx.argv.includes("--yes") && !ctx.argv.includes("-y")) {
-        ctx.warn("sys reboot restarts the Cosmos session, not the host. Re-run as `sys reboot --yes`.");
-        return;
-      }
       ctx.shell.end("reboot");
     },
   },

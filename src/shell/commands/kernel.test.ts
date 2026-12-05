@@ -25,18 +25,22 @@ import { KERNEL_PREF_PATH, KERNEL_VARIANTS, normalizeKernelVariant } from "../..
 import { sysCommands } from "./sys";
 import type { CommandContext } from "../types";
 
-function fakeContext(argv: string[]): { ctx: CommandContext; out: string[] } {
+function fakeContext(argv: string[]): { ctx: CommandContext; out: string[]; ended: string[] } {
   const out: string[] = [];
+  const ended: string[] = [];
   const ctx = {
     argv,
     env: {},
+    shell: {
+      end: (reason: string) => ended.push(reason),
+    },
     write: (text: string) => out.push(text),
     error: (text: string) => out.push(text),
     warn: (text: string) => out.push(text),
     ok: (text: string) => out.push(text),
     dim: (text: string) => out.push(text),
   } as unknown as CommandContext;
-  return { ctx, out };
+  return { ctx, out, ended };
 }
 
 describe("sys kernel variants", () => {
@@ -74,5 +78,21 @@ describe("sys kernel variants", () => {
     const { ctx, out } = fakeContext(["current"]);
     await spec.run(ctx);
     expect(out.join("\n")).toContain("cachyos");
+  });
+});
+
+describe("sys reboot", () => {
+  const reboot = sysCommands.find((s) => s.name === "sys reboot")!;
+
+  it("plain reboot restarts immediately (no --yes gate)", async () => {
+    const { ctx, ended } = fakeContext([]);
+    await reboot.run(ctx);
+    expect(ended).toEqual(["reboot"]);
+  });
+
+  it("--yes reboot restarts too", async () => {
+    const { ctx, ended } = fakeContext(["--yes"]);
+    await reboot.run(ctx);
+    expect(ended).toEqual(["reboot"]);
   });
 });
