@@ -17,6 +17,28 @@ const BANNER = [
   "        '-'",
 ];
 
+async function atlasInstalledCount(): Promise<number> {
+  if (!(await kernel.exists("/var/atlas/db/installed.json"))) return 0;
+  try {
+    const raw = JSON.parse(await kernel.read("/var/atlas/db/installed.json")) as {
+      packages?: Record<string, unknown>;
+    };
+    return Object.keys(raw.packages ?? {}).length;
+  } catch {
+    return 0;
+  }
+}
+
+function bannerLines(fields: Array<[string, string]>): string {
+  const lines = BANNER.slice();
+  const width = Math.max(...fields.map(([key]) => key.length));
+  fields.forEach(([key, value], index) => {
+    const banner = BANNER[index] ?? " ".repeat(16);
+    lines[index] = `${banner}   ${key.padEnd(width)}  ${value}`;
+  });
+  return lines.join("\n");
+}
+
 export const sysCommands: CommandSpec[] = [
   {
     name: "sys info",
@@ -28,17 +50,7 @@ export const sysCommands: CommandSpec[] = [
       const [snapshot, status, db] = await Promise.all([
         kernel.snapshot(),
         kernel.status(),
-        kernel.exists("/var/atlas/db/installed.json").then(async (exists) => {
-          if (!exists) return 0;
-          try {
-            const raw = JSON.parse(await kernel.read("/var/atlas/db/installed.json")) as {
-              packages?: Record<string, unknown>;
-            };
-            return Object.keys(raw.packages ?? {}).length;
-          } catch {
-            return 0;
-          }
-        }),
+        atlasInstalledCount(),
       ]);
       const fields: Array<[string, string]> = [
         ["os", `${snapshot.osVersion}`],
@@ -55,13 +67,51 @@ export const sysCommands: CommandSpec[] = [
         ["apps", `${db} installed through Atlas`],
         ["session", `${ctx.shell.options.mode} mode · spacenite ${ctx.shell.options.spacenite.phase}`],
       ];
-      const lines = BANNER.slice();
-      const width = Math.max(...fields.map(([key]) => key.length));
-      fields.forEach(([key, value], index) => {
-        const banner = BANNER[index] ?? " ".repeat(16);
-        lines[index] = `${banner}   ${key.padEnd(width)}  ${value}`;
-      });
-      ctx.write(lines.join("\n"));
+      ctx.write(bannerLines(fields));
+    },
+  },
+  {
+    name: "sys fastfetch",
+    domain: "sys",
+    aliases: ["fastfetch"],
+    summary: "Fast system summary, fastfetch-style: OS, kernel, shell, CPU, memory, disk, network.",
+    usage: "sys fastfetch [--list-presets] [-c <preset>]",
+    detail:
+      "Atlas package com.cosmos.fastfetch (kind tool) provides this command name. Values come from the real kernel snapshot at run time; `atlas install fastfetch` installs the package record. Presets: default, neofetch (accepted for compatibility).",
+    examples: ["fastfetch", "sys fastfetch", "fastfetch --list-presets", "fastfetch -c neofetch"],
+    async run(ctx) {
+      const args = parseArgs(ctx.argv, ["c", "config"]);
+      if (args.flags.has("list-presets")) {
+        ctx.write("default\nneofetch");
+        return;
+      }
+      const preset = args.values.get("c") ?? args.values.get("config");
+      if (preset && preset !== "default" && preset !== "neofetch") {
+        throw new CommandError(`unknown preset ${preset}; try fastfetch --list-presets`, 2);
+      }
+      const [snapshot, status, packages] = await Promise.all([
+        kernel.snapshot(),
+        kernel.status(),
+        atlasInstalledCount(),
+      ]);
+      const disk = snapshot.disks[0];
+      const net =
+        snapshot.network.find((iface) => iface.name !== "lo" && iface.ipv4.length > 0) ??
+        snapshot.network[0];
+      const fields: Array<[string, string]> = [
+        ["os", `${snapshot.osVersion}`],
+        ["host", `${snapshot.hostname} · ${snapshot.arch}`],
+        ["kernel", `${snapshot.kernel} · cosmos ${status.version}`],
+        ["uptime", duration(snapshot.uptimeSecs)],
+        ["packages", `${packages} (atlas)`],
+        ["shell", `${ctx.shell.shellName} (${ctx.env.SHELL ?? `/bin/${ctx.shell.shellName}`})`],
+        ["cpu", `${snapshot.cpu.brand} · ${snapshot.cpu.count} cores @ ${snapshot.cpu.frequencyMhz} MHz`],
+        ["memory", `${humanBytes(snapshot.memory.used)} / ${humanBytes(snapshot.memory.total)} (${snapshot.memory.percent.toFixed(0)}%)`],
+        ["disk", disk ? `${disk.name} ${humanBytes(disk.used)} / ${humanBytes(disk.total)} (${disk.percent.toFixed(0)}%)` : "—"],
+        ["network", net ? `${net.name} ${net.ipv4[0] ?? net.mac ?? net.state}` : "—"],
+        ["terminal", "tty1"],
+      ];
+      ctx.write(bannerLines(fields));
     },
   },
   {

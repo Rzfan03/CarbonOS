@@ -4,7 +4,7 @@
   "description": "The bootstrap registry that ships with Cosmos. Apps are real .atlas bundles, ready for the desktop session.",
   "maintainer": "Cosmos Project",
   "homepage": "https://cosmos.local",
-  "generatedAt": "2026-12-05T06:19:41.495Z",
+  "generatedAt": "2026-12-05T06:27:33.776Z",
   "packages": [
     {
       "id": "com.cosmos.calc",
@@ -28,6 +28,32 @@
       "artifact": "packages/com.cosmos.calc-1.0.0.atlas",
       "sha256": "2efe5167a0bd6bc12ad1689f56e33dc74ea93fbb1d8d0a1dc1bef0158d145cc2",
       "size": 3321
+    },
+    {
+      "id": "com.cosmos.fastfetch",
+      "name": "Fastfetch",
+      "version": "1.0.0",
+      "kind": "tool",
+      "summary": "System information summary for the Cosmos TTY, fastfetch-style.",
+      "description": "Fastfetch for Cosmos: prints OS, host, kernel, uptime, shell, CPU, memory, disk and network from the real kernel snapshot. Run it in tty1 as fastfetch or sys fastfetch.",
+      "author": "Cosmos Project",
+      "license": "MIT",
+      "tags": [
+        "system",
+        "cli"
+      ],
+      "depends": {},
+      "conflicts": [],
+      "provides": [
+        "fastfetch"
+      ],
+      "entry": "index.html",
+      "permissions": [],
+      "published": "2026-12-05",
+      "changelog": null,
+      "artifact": "packages/com.cosmos.fastfetch-1.0.0.atlas",
+      "sha256": "160e683b85a8402f985a7abe9ab3a71dacb4622f4f893216e8a91ee53d3596d4",
+      "size": 1519
     },
     {
       "id": "com.cosmos.files",
