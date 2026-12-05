@@ -1,0 +1,413 @@
+import { kernel } from "../../lib/bridge";
+import { duration, timestamp } from "../../lib/format";
+import { CommandError, type CommandSpec } from "../types";
+import { humanBytes, parseArgs, parseCount, requireArgs, resolve, table } from "./util";
+
+function bar(percent: number, width = 18): string {
+  const clamped = Math.max(0, Math.min(100, percent));
+  const filled = Math.round((clamped / 100) * width);
+  return `[${"█".repeat(filled)}${"░".repeat(width - filled)}] ${clamped.toFixed(1).padStart(5)}%`;
+}
+
+const BANNER = [
+  "        .-.",
+  "   .-'   '-.    COSMOS",
+  "  (  o   o  )   a small, deliberate system",
+  "   '-.   .-'",
+  "        '-'",
+];
+
+export const sysCommands: CommandSpec[] = [
+  {
+    name: "sys info",
+    domain: "sys",
+    aliases: ["info", "neofetch", "status"],
+    summary: "System overview: kernel, hardware, memory, network.",
+    usage: "sys info",
+    async run(ctx) {
+      const [snapshot, status, db] = await Promise.all([
+        kernel.snapshot(),
+        kernel.status(),
+        kernel.exists("/var/atlas/db/installed.json").then(async (exists) => {
+          if (!exists) return 0;
+          try {
+            const raw = JSON.parse(await kernel.read("/var/atlas/db/installed.json")) as {
+              packages?: Record<string, unknown>;
+            };
+            return Object.keys(raw.packages ?? {}).length;
+          } catch {
+            return 0;
+          }
+        }),
+      ]);
+      const fields: Array<[string, string]> = [
+        ["os", `${snapshot.osVersion}`],
+        ["kernel", `${snapshot.kernel} · cosmos ${status.version}`],
+        ["host", `${snapshot.hostname} · ${snapshot.arch}`],
+        ["uptime", duration(snapshot.uptimeSecs)],
+        ["cpu", `${snapshot.cpu.brand} · ${snapshot.cpu.count} cores @ ${snapshot.cpu.frequencyMhz} MHz`],
+        ["load", snapshot.load.map((value) => value.toFixed(2)).join("  ")],
+        ["memory", `${humanBytes(snapshot.memory.used)} / ${humanBytes(snapshot.memory.total)} (${snapshot.memory.percent.toFixed(0)}%)`],
+        ["swap", `${humanBytes(snapshot.swap.used)} / ${humanBytes(snapshot.swap.total)}`],
+        ["disks", `${snapshot.disks.length} host disks`],
+        ["network", `${snapshot.network.length} interfaces`],
+        ["processes", `${snapshot.processCount} host processes`],
+        ["apps", `${db} installed through Atlas`],
+        ["session", `${ctx.shell.options.mode} mode · spacenite ${ctx.shell.options.spacenite.phase}`],
+      ];
+      const lines = BANNER.slice();
+      const width = Math.max(...fields.map(([key]) => key.length));
+      fields.forEach(([key, value], index) => {
+        const banner = BANNER[index] ?? " ".repeat(16);
+        lines[index] = `${banner}   ${key.padEnd(width)}  ${value}`;
+      });
+      ctx.write(lines.join("\n"));
+    },
+  },
+  {
+    name: "sys cpu",
+    domain: "sys",
+    aliases: ["cpu"],
+    summary: "CPU usage and per-core frequencies.",
+    usage: "sys cpu",
+    async run(ctx) {
+      const snapshot = await kernel.snapshot();
+      ctx.write(`${snapshot.cpu.brand} · ${snapshot.cpu.physical} physical / ${snapshot.cpu.count} logical`);
+      ctx.write(`total  ${bar(snapshot.cpu.usage, 28)}`);
+      ctx.write("");
+      const rows = snapshot.cpu.cores.map((core) => [
+        String(core.id).padStart(2, "0"),
+        bar(core.usage, 24),
+        `${core.frequencyMhz} MHz`,
+        core.name,
+      ]);
+      ctx.write(table(["CORE", "USAGE", "FREQ", "NAME"], rows));
+    },
+  },
+  {
+    name: "sys mem",
+    domain: "sys",
+    aliases: ["mem", "free"],
+    summary: "Memory and swap usage.",
+    usage: "sys mem",
+    async run(ctx) {
+      const snapshot = await kernel.snapshot();
+      const memory = snapshot.memory;
+      const swap = snapshot.swap;
+      ctx.write(`memory  ${bar(memory.percent, 28)}`);
+      ctx.write(
+        table(
+          ["", "TOTAL", "USED", "FREE", "AVAILABLE"],
+          [
+            ["ram", humanBytes(memory.total), humanBytes(memory.used), humanBytes(memory.free), humanBytes(memory.available)],
+            ["swap", humanBytes(swap.total), humanBytes(swap.used), humanBytes(swap.free), humanBytes(swap.available)],
+          ],
+          ["left", "right", "right", "right", "right"],
+        ),
+      );
+    },
+  },
+  {
+    name: "sys disk",
+    domain: "sys",
+    aliases: ["disks"],
+    summary: "Host disks reported by sysinfo.",
+    usage: "sys disk",
+    async run(ctx) {
+      const snapshot = await kernel.snapshot();
+      const rows = snapshot.disks.map((disk) => [
+        disk.mount,
+        disk.name,
+        disk.fileSystem,
+        humanBytes(disk.total),
+        humanBytes(disk.used),
+        `${disk.percent.toFixed(0)}%`,
+        disk.removable ? "removable" : disk.kind,
+      ]);
+      ctx.write(table(["MOUNT", "DEVICE", "FS", "TOTAL", "USED", "USE%", "TYPE"], rows, ["left", "left", "left", "right", "right", "right", "left"]));
+      ctx.dim("these are host disks; Cosmos writes only inside its sandbox");
+    },
+  },
+  {
+    name: "sys sensors",
+    domain: "sys",
+    aliases: ["sensors", "temp"],
+    summary: "Temperature sensors.",
+    usage: "sys sensors",
+    async run(ctx) {
+      const snapshot = await kernel.snapshot();
+      if (snapshot.components.length === 0) {
+        ctx.dim("no sensors exposed by the host");
+        return;
+      }
+      const rows = snapshot.components.map((component) => [
+        component.label,
+        component.temperature === null ? "—" : `${component.temperature.toFixed(1)} °C`,
+        component.max === null ? "—" : `${component.max.toFixed(1)} °C`,
+        component.critical === null ? "—" : `${component.critical.toFixed(1)} °C`,
+      ]);
+      ctx.write(table(["SENSOR", "TEMP", "MAX", "CRITICAL"], rows, ["left", "right", "right", "right"]));
+    },
+  },
+  {
+    name: "sys ps",
+    domain: "sys",
+    aliases: ["ps", "top", "processes"],
+    summary: "Host process table.",
+    usage: "sys ps [--limit N]",
+    detail: "Reported by sysinfo. Cosmos does not kill host processes — this is telemetry, not authority.",
+    async run(ctx) {
+      const { values } = parseArgs(ctx.argv, ["limit", "n"]);
+      const limit = Math.min(200, parseCount(values.get("limit") ?? values.get("n"), 30));
+      const snapshot = await kernel.snapshot();
+      const rows = snapshot.processes.slice(0, limit).map((process) => [
+        String(process.pid),
+        process.name,
+        `${process.cpu.toFixed(1)}%`,
+        humanBytes(process.memory),
+        process.status,
+        duration(process.runTime),
+      ]);
+      ctx.write(
+        table(["PID", "COMMAND", "CPU", "MEMORY", "STATE", "AGE"], rows, [
+          "right",
+          "left",
+          "right",
+          "right",
+          "left",
+          "right",
+        ]),
+      );
+      ctx.dim(`${snapshot.processCount} processes total · showing ${rows.length}`);
+    },
+  },
+  {
+    name: "sys uptime",
+    domain: "sys",
+    aliases: ["uptime"],
+    summary: "Host uptime and load.",
+    usage: "sys uptime",
+    async run(ctx) {
+      const snapshot = await kernel.snapshot();
+      ctx.write(
+        `up ${duration(snapshot.uptimeSecs)} · load ${snapshot.load
+          .map((value) => value.toFixed(2))
+          .join(" ")} · booted ${timestamp(snapshot.bootTime * 1000)}`,
+      );
+    },
+  },
+  {
+    name: "sys watch",
+    domain: "sys",
+    aliases: ["watch"],
+    summary: "Start or stop the VFS change watcher.",
+    usage: "sys watch [status|start <path…>|stop]",
+    async run(ctx) {
+      const action = ctx.argv[0] ?? "status";
+      if (action === "status") {
+        const status = await kernel.status();
+        if (status.watchedPaths.length === 0) ctx.dim("watcher idle");
+        else ctx.write(`watching: ${status.watchedPaths.join(", ")}`);
+        return;
+      }
+      if (action === "stop") {
+        const report = await kernel.watchStop();
+        ctx.ok(`watcher ${report.active ? "active" : "stopped"}`);
+        return;
+      }
+      if (action === "start") {
+        if (ctx.argv.length < 2) throw new CommandError("usage: sys watch start <path…>", 2);
+        const paths = ctx.argv.slice(1).map((path) => resolve(ctx, path));
+        const report = await kernel.watchStart(paths);
+        ctx.ok(`watching ${report.paths.join(", ")}`);
+        return;
+      }
+      throw new CommandError(`unknown action ${action}; use status, start, or stop`, 2);
+    },
+  },
+  {
+    name: "sys service",
+    domain: "sys",
+    aliases: ["sv", "service", "services"],
+    summary: "Control Spacenite services (runit-style).",
+    usage: "sys service [list|status <name>|up <name>|down <name>|restart <name>|enable <name>|disable <name>|logs]",
+    detail:
+      "Unit definitions live in /etc/sv/<name>/run; enabling links them into /var/service. Failed services respawn after 1s, up to 8 times.",
+    async run(ctx) {
+      const init = ctx.shell.options.spacenite;
+      const action = ctx.argv[0] ?? "list";
+      const name = ctx.argv[1];
+      if (action === "list" || action === "status") {
+        if (name) {
+          const status = init.status(name);
+          if (!status) throw new CommandError(`no such service: ${name}`);
+          ctx.write(`${status.name}: ${stateLabel(status.state)} · ${status.message}`);
+          ctx.dim(`restarts ${status.restarts} · since ${timestamp(status.since)} · exit ${status.exitCode ?? "—"}`);
+          return;
+        }
+        const statuses = init.statuses();
+        if (statuses.length === 0) {
+          ctx.dim("no services loaded");
+          return;
+        }
+        const rows = statuses.map((status) => [
+          status.name,
+          stateLabel(status.state),
+          String(status.restarts),
+          status.since ? timestamp(status.since) : "—",
+          status.message,
+        ]);
+        ctx.write(table(["SERVICE", "STATE", "RESTARTS", "SINCE", "NOTE"], rows));
+        return;
+      }
+      if (action === "logs") {
+        const lines = init.logs(30);
+        ctx.write(lines.length ? lines.join("\n") : "(no init logs)");
+        return;
+      }
+      if (!name) throw new CommandError(`usage: sys service ${action} <name>`, 2);
+      switch (action) {
+        case "up": {
+          const status = await init.up(name);
+          ctx.ok(`${name}: ${stateLabel(status.state)}`);
+          return;
+        }
+        case "down": {
+          const status = init.down(name);
+          ctx.ok(`${name}: ${stateLabel(status.state)}`);
+          return;
+        }
+        case "restart": {
+          const status = await init.restart(name);
+          ctx.ok(`${name}: ${stateLabel(status.state)}`);
+          return;
+        }
+        case "enable": {
+          await init.enable(name);
+          ctx.ok(`${name}: enabled in /var/service`);
+          return;
+        }
+        case "disable": {
+          await init.disable(name);
+          ctx.ok(`${name}: disabled`);
+          return;
+        }
+        default:
+          throw new CommandError(`unknown service action ${action}`, 2);
+      }
+    },
+  },
+  {
+    name: "sys log",
+    domain: "sys",
+    aliases: ["dmesg", "log"],
+    summary: "Read the kernel/init log.",
+    usage: "sys log [-n N] [--init]",
+    async run(ctx) {
+      const { flags, values } = parseArgs(ctx.argv, ["n"]);
+      const count = Math.min(500, parseCount(values.get("n"), 30));
+      if (flags.has("init")) {
+        const lines = ctx.shell.options.spacenite.logs(count);
+        ctx.write(lines.length ? lines.join("\n") : "(no init logs)");
+        return;
+      }
+      try {
+        const text = await kernel.read("/var/log/kernel.log");
+        const lines = text.replace(/\n$/, "").split("\n");
+        ctx.write(lines.slice(-count).join("\n"));
+      } catch {
+        ctx.dim("kernel log is empty — syslog may not have started");
+      }
+    },
+  },
+  {
+    name: "sys kernel",
+    domain: "sys",
+    aliases: ["kernel"],
+    summary: "Kernel version and driver state.",
+    usage: "sys kernel",
+    async run(ctx) {
+      const status = await kernel.status();
+      ctx.write(`cosmos-kernel ${status.version} · started ${timestamp(status.startedAt)}`);
+      const rows = status.drivers.map((driver) => [driver.name, driver.state, driver.detail]);
+      ctx.write(table(["DRIVER", "STATE", "DETAIL"], rows));
+      ctx.dim(`git ${status.gitAvailable ? "available" : "absent"} · watched ${status.watchedPaths.length} path(s)`);
+    },
+  },
+  {
+    name: "sys boot",
+    domain: "sys",
+    aliases: ["boot"],
+    summary: "Show the boot mode and Spacenite stages.",
+    usage: "sys boot",
+    run(ctx) {
+      const init = ctx.shell.options.spacenite;
+      ctx.write(`mode ${ctx.shell.options.mode} · phase ${init.phase}`);
+      const entries = init.entries().slice(-12);
+      ctx.write(
+        entries
+          .map((entry) => `${new Date(entry.at).toLocaleTimeString()} [${entry.stage}] ${entry.level}: ${entry.message}`)
+          .join("\n"),
+      );
+    },
+  },
+  {
+    name: "sys off",
+    domain: "sys",
+    aliases: ["poweroff", "shutdown", "halt"],
+    summary: "Power off the Cosmos session.",
+    usage: "sys off --yes",
+    detail:
+      "This halts the Cosmos session and shows the power screen. It does not power down the physical host — the kernel has no authority over host power.",
+    run(ctx) {
+      if (!ctx.argv.includes("--yes") && !ctx.argv.includes("-y")) {
+        ctx.warn("sys off stops the Cosmos session, not the host. Re-run as `sys off --yes`.");
+        return;
+      }
+      ctx.shell.end("poweroff");
+    },
+  },
+  {
+    name: "sys reboot",
+    domain: "sys",
+    aliases: ["reboot"],
+    summary: "Restart Cosmos through Space.",
+    usage: "sys reboot --yes",
+    detail: "Stops every Spacenite service, then returns to the Space bootloader. The host is not rebooted.",
+    run(ctx) {
+      if (!ctx.argv.includes("--yes") && !ctx.argv.includes("-y")) {
+        ctx.warn("sys reboot restarts the Cosmos session, not the host. Re-run as `sys reboot --yes`.");
+        return;
+      }
+      ctx.shell.end("reboot");
+    },
+  },
+  {
+    name: "sys probe",
+    domain: "sys",
+    aliases: ["probe"],
+    summary: "Show the CPU sampling interval.",
+    usage: "sys probe",
+    async run(ctx) {
+      const interval = await kernel.probeInterval();
+      ctx.write(`sysinfo sampling interval: ${interval}s`);
+    },
+  },
+];
+
+function stateLabel(state: string): string {
+  switch (state) {
+    case "run":
+      return "running";
+    case "start":
+      return "starting";
+    case "down":
+      return "down";
+    case "fail":
+      return "failed";
+    case "finish":
+      return "finished";
+    default:
+      return state;
+  }
+}

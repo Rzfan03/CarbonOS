@@ -1,0 +1,17 @@
+{
+  "id": "cosmos.runtime",
+  "name": "Cosmos Runtime",
+  "version": "1.0.0",
+  "kind": "lib",
+  "summary": "Shared web runtime contract for Cosmos applications.",
+  "description": "Provides the stable application contract used by the desktop session: manifest discovery, storage namespaces, and lifecycle events. Applications should depend on a compatible 1.x release.",
+  "author": "Cosmos Project",
+  "license": "MIT",
+  "tags": ["runtime", "core"],
+  "depends": {},
+  "conflicts": [],
+  "provides": ["cosmos.runtime"],
+  "entry": "README.md",
+  "permissions": [],
+  "published": "2026-10-18"
+}

@@ -1,0 +1,195 @@
+{
+  "schema": 1,
+  "name": "Cosmos Core",
+  "description": "The bootstrap registry that ships with Cosmos. Apps are real .atlas bundles, ready for the desktop session.",
+  "maintainer": "Cosmos Project",
+  "homepage": "https://cosmos.local",
+  "generatedAt": "2026-12-05T06:00:45.923Z",
+  "packages": [
+    {
+      "id": "com.cosmos.calc",
+      "name": "Calculator",
+      "version": "1.0.0",
+      "kind": "app",
+      "summary": "A calculator that stays out of the way.",
+      "description": "Keyboard-first arithmetic with a persistent tape. Supports exponent, percentage, and parentheses through a small expression parser.",
+      "author": "Cosmos Project",
+      "license": "MIT",
+      "tags": [
+        "utilities"
+      ],
+      "depends": {},
+      "conflicts": [],
+      "provides": [],
+      "entry": "index.html",
+      "permissions": [],
+      "published": "2026-11-02",
+      "changelog": null,
+      "artifact": "packages/com.cosmos.calc-1.0.0.atlas",
+      "sha256": "2efe5167a0bd6bc12ad1689f56e33dc74ea93fbb1d8d0a1dc1bef0158d145cc2",
+      "size": 3321
+    },
+    {
+      "id": "com.cosmos.files",
+      "name": "Files",
+      "version": "0.9.0",
+      "kind": "app",
+      "summary": "Browse the Cosmos filesystem.",
+      "description": "A spatial file browser built for the Cosmos desktop session. This pre-1.0 release previews the layout and the mount model; write operations arrive with the session permission broker.",
+      "author": "Cosmos Project",
+      "license": "MIT",
+      "tags": [
+        "system",
+        "files"
+      ],
+      "depends": {
+        "cosmos.runtime": ">=1.0.0 <2.0.0"
+      },
+      "conflicts": [],
+      "provides": [],
+      "entry": "index.html",
+      "permissions": [
+        "fs:read"
+      ],
+      "published": "2026-11-20",
+      "changelog": null,
+      "artifact": "packages/com.cosmos.files-0.9.0.atlas",
+      "sha256": "7c98d81d4131774f7ac5c4883ac338d6563e20f328fb89cfa042b98a3365b6ce",
+      "size": 4027
+    },
+    {
+      "id": "com.cosmos.notes",
+      "name": "Notes",
+      "version": "1.2.0",
+      "kind": "app",
+      "summary": "A quiet place to write things down.",
+      "description": "A local-first notebook with instant search and automatic saving. Notes never leave the device. 1.2 adds tag filters, a calmer empty state, and a full keyboard path.",
+      "author": "Cosmos Project",
+      "license": "MIT",
+      "tags": [
+        "productivity",
+        "writing"
+      ],
+      "depends": {
+        "cosmos.runtime": "^1.0.0"
+      },
+      "conflicts": [],
+      "provides": [],
+      "entry": "index.html",
+      "permissions": [
+        "storage:notes"
+      ],
+      "published": "2026-11-27",
+      "changelog": "Tags, keyboard-first navigation, and a rebuilt search index.",
+      "artifact": "packages/com.cosmos.notes-1.2.0.atlas",
+      "sha256": "5d7b4bdce2e44b3522bdedbf4d97157238dec27dc8fe4b15b94c7fa9b843f69a",
+      "size": 5634
+    },
+    {
+      "id": "com.cosmos.notes",
+      "name": "Notes",
+      "version": "1.1.0",
+      "kind": "app",
+      "summary": "A quiet place to write things down.",
+      "description": "A local-first notebook with instant search and automatic saving. Notes never leave the device. This release introduces tagged notes and keyboard navigation.",
+      "author": "Cosmos Project",
+      "license": "MIT",
+      "tags": [
+        "productivity",
+        "writing"
+      ],
+      "depends": {
+        "cosmos.runtime": "^1.0.0"
+      },
+      "conflicts": [],
+      "provides": [],
+      "entry": "index.html",
+      "permissions": [
+        "storage:notes"
+      ],
+      "published": "2026-10-30",
+      "changelog": "Tagged notes. Keyboard navigation. Faster cold start.",
+      "artifact": "packages/com.cosmos.notes-1.1.0.atlas",
+      "sha256": "e26a8e3934b7ac44f8830359cc1c993a36696e65ddb5cdbbce40b083d6bcfd29",
+      "size": 5634
+    },
+    {
+      "id": "cosmos.runtime",
+      "name": "Cosmos Runtime",
+      "version": "1.1.0",
+      "kind": "lib",
+      "summary": "Shared web runtime contract for Cosmos applications.",
+      "description": "Adds window lifecycle hooks and a namespaced preference store to the 1.0 contract. Backwards compatible with all 1.x applications.",
+      "author": "Cosmos Project",
+      "license": "MIT",
+      "tags": [
+        "runtime",
+        "core"
+      ],
+      "depends": {},
+      "conflicts": [],
+      "provides": [
+        "cosmos.runtime"
+      ],
+      "entry": "README.md",
+      "permissions": [],
+      "published": "2026-11-24",
+      "changelog": null,
+      "artifact": "packages/cosmos.runtime-1.1.0.atlas",
+      "sha256": "3f6a53f8173bfa348699446c8b387a5abaae6cff8841eac424780ce2d0260b0a",
+      "size": 712
+    },
+    {
+      "id": "cosmos.runtime",
+      "name": "Cosmos Runtime",
+      "version": "1.0.0",
+      "kind": "lib",
+      "summary": "Shared web runtime contract for Cosmos applications.",
+      "description": "Provides the stable application contract used by the desktop session: manifest discovery, storage namespaces, and lifecycle events. Applications should depend on a compatible 1.x release.",
+      "author": "Cosmos Project",
+      "license": "MIT",
+      "tags": [
+        "runtime",
+        "core"
+      ],
+      "depends": {},
+      "conflicts": [],
+      "provides": [
+        "cosmos.runtime"
+      ],
+      "entry": "README.md",
+      "permissions": [],
+      "published": "2026-10-18",
+      "changelog": null,
+      "artifact": "packages/cosmos.runtime-1.0.0.atlas",
+      "sha256": "b0b5a1d20a4bec64ad52750d3fbd21ba02e6533823a8c2c500387f6658163d29",
+      "size": 763
+    },
+    {
+      "id": "cosmos.theme.observatory",
+      "name": "Observatory",
+      "version": "1.0.0",
+      "kind": "theme",
+      "summary": "Warm instrument-panel theme for Cosmos.",
+      "description": "A low-contrast dark theme with brass accents, built for long sessions. Includes desktop, terminal, and window-chrome tokens.",
+      "author": "Cosmos Project",
+      "license": "MIT",
+      "tags": [
+        "theme",
+        "appearance"
+      ],
+      "depends": {},
+      "conflicts": [],
+      "provides": [
+        "theme.dark.observatory"
+      ],
+      "entry": "theme.json",
+      "permissions": [],
+      "published": "2026-11-08",
+      "changelog": null,
+      "artifact": "packages/cosmos.theme.observatory-1.0.0.atlas",
+      "sha256": "4e81253885f07674270a244fbd781d26653bbefc0d11824ef11853e6882c2b3b",
+      "size": 782
+    }
+  ]
+}

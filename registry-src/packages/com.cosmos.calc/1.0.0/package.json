@@ -1,0 +1,17 @@
+{
+  "id": "com.cosmos.calc",
+  "name": "Calculator",
+  "version": "1.0.0",
+  "kind": "app",
+  "summary": "A calculator that stays out of the way.",
+  "description": "Keyboard-first arithmetic with a persistent tape. Supports exponent, percentage, and parentheses through a small expression parser.",
+  "author": "Cosmos Project",
+  "license": "MIT",
+  "tags": ["utilities"],
+  "depends": {},
+  "conflicts": [],
+  "provides": [],
+  "entry": "index.html",
+  "permissions": [],
+  "published": "2026-11-02"
+}

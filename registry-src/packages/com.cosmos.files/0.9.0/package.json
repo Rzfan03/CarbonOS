@@ -1,0 +1,17 @@
+{
+  "id": "com.cosmos.files",
+  "name": "Files",
+  "version": "0.9.0",
+  "kind": "app",
+  "summary": "Browse the Cosmos filesystem.",
+  "description": "A spatial file browser built for the Cosmos desktop session. This pre-1.0 release previews the layout and the mount model; write operations arrive with the session permission broker.",
+  "author": "Cosmos Project",
+  "license": "MIT",
+  "tags": ["system", "files"],
+  "depends": { "cosmos.runtime": ">=1.0.0 <2.0.0" },
+  "conflicts": [],
+  "provides": [],
+  "entry": "index.html",
+  "permissions": ["fs:read"],
+  "published": "2026-11-20"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "cosmos.theme.observatory",
+  "name": "Observatory",
+  "version": "1.0.0",
+  "kind": "theme",
+  "summary": "Warm instrument-panel theme for Cosmos.",
+  "description": "A low-contrast dark theme with brass accents, built for long sessions. Includes desktop, terminal, and window-chrome tokens.",
+  "author": "Cosmos Project",
+  "license": "MIT",
+  "tags": ["theme", "appearance"],
+  "depends": {},
+  "conflicts": [],
+  "provides": ["theme.dark.observatory"],
+  "entry": "theme.json",
+  "permissions": [],
+  "published": "2026-11-08"
+}

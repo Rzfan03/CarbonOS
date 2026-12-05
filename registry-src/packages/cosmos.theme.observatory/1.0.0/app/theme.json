@@ -1,0 +1,21 @@
+{
+  "name": "Observatory",
+  "variant": "dark",
+  "tokens": {
+    "background": "#080a0e",
+    "surface": "#10141c",
+    "surface-raised": "#161c27",
+    "border": "#2a3140",
+    "text": "#ece5d8",
+    "muted": "#9b9385",
+    "accent": "#e0b15c",
+    "accent-contrast": "#17120a",
+    "danger": "#e07a6a",
+    "success": "#8fc7a2"
+  },
+  "terminal": {
+    "background": "#07090d",
+    "foreground": "#e8e1d3",
+    "accent": "#e0b15c"
+  }
+}

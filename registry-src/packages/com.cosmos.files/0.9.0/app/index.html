@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Files — Cosmos</title>
+<style>
+  :root { color-scheme: dark; --ink:#0a0d13; --panel:#101521; --panel2:#141b29; --line:#212a3a; --text:#e6ecf5; --muted:#8794aa; --accent:#8ab4ff; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; background:var(--ink); color:var(--text); font:13px/1.5 "Inter",system-ui,sans-serif; }
+  .shell { display:grid; grid-template-columns:220px 1fr; min-height:100vh; }
+  aside { border-right:1px solid var(--line); padding:16px 10px; background:var(--panel); }
+  .brand { padding:4px 10px 18px; font:600 14px "Space Grotesk",system-ui,sans-serif; letter-spacing:.01em; }
+  .nav { padding:7px 10px; border-radius:7px; color:var(--muted); cursor:pointer; }
+  .nav:hover { background:var(--panel2); color:var(--text); }
+  .nav.active { background:#17202f; color:var(--text); }
+  main { display:flex; flex-direction:column; }
+  .bar { height:58px; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:10px; padding:0 20px; }
+  .crumb { color:var(--muted); font:12px ui-monospace,monospace; }
+  .crumb b { color:var(--text); font-weight:500; }
+  .grid { padding:22px; display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px; align-content:start; }
+  .file { border:1px solid transparent; border-radius:10px; padding:14px; cursor:default; }
+  .file:hover { background:var(--panel2); border-color:var(--line); }
+  .icon { width:34px; height:34px; border-radius:8px; display:grid; place-items:center; background:#182134; color:var(--accent); font:11px ui-monospace,monospace; margin-bottom:12px; }
+  .file.dir .icon { background:#1d2130; color:#f0c674; }
+  .name { font-size:12.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .size { color:var(--muted); font:11px ui-monospace,monospace; margin-top:3px; }
+  .status { margin-top:auto; border-top:1px solid var(--line); padding:9px 20px; color:var(--muted); font:11px ui-monospace,monospace; display:flex; gap:16px; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside>
+    <div class="brand">Files</div>
+    <div class="nav active">Home</div>
+    <div class="nav">Documents</div>
+    <div class="nav">Downloads</div>
+    <div class="nav">Applications</div>
+    <div class="nav">System</div>
+    <div class="nav" style="margin-top:18px">Trash</div>
+  </aside>
+  <main>
+    <div class="bar"><span class="crumb">cosmos / <b>home</b></span><span style="margin-left:auto;color:var(--muted);font:11px ui-monospace,monospace">preview · read-only</span></div>
+    <div class="grid" id="grid"></div>
+    <div class="status"><span id="count">— items</span><span>VFS model · /home/cosmos</span></div>
+  </main>
+</div>
+<script>
+  const items = [
+    { name: "apps", dir: true }, { name: "documents", dir: true }, { name: "downloads", dir: true },
+    { name: "projects", dir: true }, { name: ".config", dir: true },
+    { name: "welcome.md", size: "1.2 KB" }, { name: "atlas-notes.txt", size: "480 B" }
+  ];
+  const grid = document.getElementById("grid");
+  for (const f of items) {
+    const el = document.createElement("div");
+    el.className = "file" + (f.dir ? " dir" : "");
+    el.innerHTML = '<div class="icon"></div><div class="name"></div><div class="size"></div>';
+    el.querySelector(".icon").textContent = f.dir ? "DIR" : "TXT";
+    el.querySelector(".name").textContent = f.name;
+    el.querySelector(".size").textContent = f.dir ? "folder" : f.size;
+    grid.appendChild(el);
+  }
+  document.getElementById("count").textContent = items.length + " items";
+</script>
+</body>
+</html>

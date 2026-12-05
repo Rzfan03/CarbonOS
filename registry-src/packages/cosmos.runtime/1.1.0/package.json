@@ -1,0 +1,17 @@
+{
+  "id": "cosmos.runtime",
+  "name": "Cosmos Runtime",
+  "version": "1.1.0",
+  "kind": "lib",
+  "summary": "Shared web runtime contract for Cosmos applications.",
+  "description": "Adds window lifecycle hooks and a namespaced preference store to the 1.0 contract. Backwards compatible with all 1.x applications.",
+  "author": "Cosmos Project",
+  "license": "MIT",
+  "tags": ["runtime", "core"],
+  "depends": {},
+  "conflicts": [],
+  "provides": ["cosmos.runtime"],
+  "entry": "README.md",
+  "permissions": [],
+  "published": "2026-11-24"
+}

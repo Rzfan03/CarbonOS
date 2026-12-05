@@ -1,0 +1,7 @@
+{
+  "id": "cosmos.runtime",
+  "name": "Cosmos Runtime",
+  "version": "1.0.0",
+  "entry": "README.md",
+  "permissions": []
+}

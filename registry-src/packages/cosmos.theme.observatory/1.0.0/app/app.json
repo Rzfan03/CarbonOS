@@ -1,0 +1,7 @@
+{
+  "id": "cosmos.theme.observatory",
+  "name": "Observatory",
+  "version": "1.0.0",
+  "entry": "theme.json",
+  "permissions": []
+}
