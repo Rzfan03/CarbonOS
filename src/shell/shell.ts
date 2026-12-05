@@ -59,6 +59,7 @@ export class Shell {
   cwd = "/home/cosmos";
   env: Record<string, string> = {};
   aliases = new Map<string, string>();
+  shellName = "zsh";
   history: string[] = [];
   lines = 0;
 
@@ -75,7 +76,7 @@ export class Shell {
       HOME: "/home/cosmos",
       USER: options.user,
       LOGNAME: options.user,
-      SHELL: "/bin/csh",
+      SHELL: "/bin/zsh",
       HOSTNAME: options.hostname,
       PWD: this.cwd,
       PATH: "/bin:/apps",

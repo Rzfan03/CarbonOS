@@ -1293,6 +1293,7 @@ interface GithubRepo {
 const APP_TOPICS = new Set(["app", "apps", "atlas-app", "atlas-apps", "cosmos-app"]);
 const LIB_TOPICS = new Set(["lib", "library", "atlas-lib", "atlas-library", "cosmos-lib"]);
 const TOOL_TOPICS = new Set(["tool", "tools", "cli", "atlas-tool", "atlas-tools", "cosmos-tool"]);
+const SHELL_TOPICS = new Set(["shell", "atlas-shell", "cosmos-shell", "zsh", "bash", "fish", "nushell"]);
 
 function kindFromTopics(topics: string[]): string | null {
   const normalized = topics.map((topic) => topic.trim().toLowerCase()).filter(Boolean);
@@ -1300,6 +1301,7 @@ function kindFromTopics(topics: string[]): string | null {
   if (normalized.some((topic) => APP_TOPICS.has(topic))) return "app";
   if (normalized.some((topic) => LIB_TOPICS.has(topic))) return "lib";
   if (normalized.some((topic) => TOOL_TOPICS.has(topic))) return "tool";
+  if (normalized.some((topic) => SHELL_TOPICS.has(topic))) return "shell";
   return null;
 }
 

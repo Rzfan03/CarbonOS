@@ -221,6 +221,31 @@ export const osCommands: CommandSpec[] = [
     },
   },
   {
+    name: "os shell",
+    domain: "os",
+    summary: "Show or select the shell name (custom TTY parser; no PTY).",
+    usage: "os shell [list|current|set <name>]",
+    detail:
+      "Default shell name is zsh. `set` updates SHELL + name for future launch hooks; it does not exec a host shell. Atlas shell packages are kind=shell.",
+    run(ctx) {
+      const action = ctx.argv[0] ?? "current";
+      const shell = ctx.shell;
+      if (action === "list") {
+        ctx.write("zsh\nbash\nfish\ndash\nsh\nksh\ncsh\ntcsh\nelvish\nxonsh\nnushell");
+        return;
+      }
+      if (action === "set") {
+        const name = ctx.argv[1];
+        if (!name) throw new CommandError("usage: os shell set <name>", 2);
+        shell.shellName = name;
+        shell.env.SHELL = `/bin/${name}`;
+        ctx.ok(`shell ${name}`);
+        return;
+      }
+      ctx.write(`${shell.shellName}\nSHELL=${shell.env.SHELL}\nbackend=cosmos-custom`);
+    },
+  },
+  {
     name: "os which",
     domain: "os",
     aliases: ["which", "whereis"],
