@@ -6,9 +6,22 @@ import {
   type PlutoSettings,
 } from "../settings";
 
+export interface SystemProfileOptions {
+  currentShell: () => string;
+  currentBootloader: () => string;
+  currentKernel: () => string;
+  shells: Array<{ name: string; installed: boolean }>;
+  bootloaders: Array<{ name: string; installed: boolean }>;
+  kernels: Array<{ name: string; label: string; installed: boolean }>;
+  onSelectShell: (name: string) => void;
+  onSelectBootloader: (name: string) => void;
+  onSelectKernel: (name: string) => void;
+}
+
 interface SettingsProps {
   settings: PlutoSettings;
   onChange: (patch: Partial<PlutoSettings>) => void;
+  system?: SystemProfileOptions;
 }
 
 function Toggle(props: { label: string; value: boolean; onToggle: (v: boolean) => void }) {
@@ -166,6 +179,62 @@ export function SettingsApp(props: SettingsProps) {
         <Toggle label="24-hour clock" value={s().clock24} onToggle={(v) => props.onChange({ clock24: v })} />
         <Toggle label="Animations" value={s().animations} onToggle={(v) => props.onChange({ animations: v })} />
       </Section>
+
+      {props.system && (
+        <Section title="System">
+          <div class="mb-1 text-[12px] text-white/55">Shell (applies next TTY session)</div>
+          <div class="mb-3 flex flex-wrap gap-1.5">
+            {props.system.shells.map((shell) => (
+              <button
+                type="button"
+                class={`rounded-full px-3 py-1.5 text-[12.5px] transition-colors ${
+                  props.system!.currentShell() === shell.name
+                    ? "bg-white/85 font-medium text-black"
+                    : "bg-white/[0.07] text-white/75 hover:bg-white/[0.12]"
+                }`}
+                onClick={() => props.system!.onSelectShell(shell.name)}
+              >
+                {shell.name}
+                {!shell.installed && <span class="opacity-50"> · not installed</span>}
+              </button>
+            ))}
+          </div>
+          <div class="mb-1 text-[12px] text-white/55">Bootloader style (applies at SpaceBootLoader)</div>
+          <div class="mb-3 flex flex-wrap gap-1.5">
+            {props.system.bootloaders.map((style) => (
+              <button
+                type="button"
+                class={`rounded-full px-3 py-1.5 text-[12.5px] transition-colors ${
+                  props.system!.currentBootloader() === style.name
+                    ? "bg-white/85 font-medium text-black"
+                    : "bg-white/[0.07] text-white/75 hover:bg-white/[0.12]"
+                }`}
+                onClick={() => props.system!.onSelectBootloader(style.name)}
+              >
+                {style.name}
+                {!style.installed && <span class="opacity-50"> · not installed</span>}
+              </button>
+            ))}
+          </div>
+          <div class="mb-1 text-[12px] text-white/55">Kernel variant (label in fastfetch + boot log)</div>
+          <div class="flex flex-wrap gap-1.5">
+            {props.system.kernels.map((kernel) => (
+              <button
+                type="button"
+                class={`rounded-full px-3 py-1.5 text-[12.5px] transition-colors ${
+                  props.system!.currentKernel() === kernel.name
+                    ? "bg-white/85 font-medium text-black"
+                    : "bg-white/[0.07] text-white/75 hover:bg-white/[0.12]"
+                }`}
+                onClick={() => props.system!.onSelectKernel(kernel.name)}
+              >
+                {kernel.label}
+                {!kernel.installed && <span class="opacity-50"> · not installed</span>}
+              </button>
+            ))}
+          </div>
+        </Section>
+      )}
     </div>
   );
 }

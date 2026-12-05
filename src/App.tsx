@@ -161,6 +161,8 @@ export function App() {
               onExit={(reason) => {
                 if (reason === "tty") {
                   setScreen({ kind: "session", mode: deMode, init: deInit });
+                } else if (reason === "logout") {
+                  exitSession("logout");
                 } else {
                   setScreen({ kind: "shutdown", reason, init: deInit });
                 }
@@ -170,11 +172,22 @@ export function App() {
         })()}
       </Show>
 
-      <Show when={screen().kind === "session"}>
+      <Show when={screen().kind === "session" || screen().kind === "de"}>
         {(() => {
           const screenNow = current();
-          if (screenNow.kind !== "session") return null;
-          return <Terminal spacenite={screenNow.init} mode={screenNow.mode} onExit={exitSession} />;
+          if (screenNow.kind !== "session" && screenNow.kind !== "de") return null;
+          // Keep the TTY mounted (hidden) while Pluto is shown, so going
+          // back to the TTY continues the same logged-in shell session.
+          return (
+            <div class={screenNow.kind === "de" ? "hidden h-full" : "h-full"}>
+              <Terminal
+                spacenite={screenNow.init}
+                mode={screenNow.mode}
+                onExit={exitSession}
+                hidden={screenNow.kind === "de"}
+              />
+            </div>
+          );
         })()}
       </Show>
 

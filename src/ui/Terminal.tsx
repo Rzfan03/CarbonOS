@@ -10,6 +10,8 @@ interface TerminalProps {
   spacenite: Spacenite;
   mode: RunMode;
   onExit: (reason: "logout" | "reboot" | "poweroff" | "de") => void;
+  /** True while Pluto covers the TTY; returning refocuses the input without remounting. */
+  hidden?: boolean;
 }
 
 interface Line {
@@ -323,6 +325,11 @@ export function Terminal(props: TerminalProps) {
     queueMicrotask(() => {
       if (scrollTarget) scrollTarget.scrollTop = scrollTarget.scrollHeight;
     });
+  });
+
+  createEffect(() => {
+    if (props.hidden) return;
+    queueMicrotask(() => inputTarget?.focus());
   });
 
   createEffect(() => {

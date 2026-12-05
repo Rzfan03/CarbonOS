@@ -4,6 +4,11 @@ Cosmos adalah sistem operasi berbasis web: OS-nya sendiri (bootloader,
 kernel, init, shell, package manager) berjalan sebagai aplikasi web yang
 di-host Tauri, dengan kernel Rust sungguhan di balik IPC.
 
+Arsitektur berlapisnya (firmware → bootloader → kernel → init → TTY/shell →
+display → DE) dan pemetaannya ke komponen Cosmos didokumentasikan di
+[`docs/linux-layers.md`](linux-layers.md) — pegangan tetap: paket
+bootloader/kernel/shell adalah profil lapisan bawah, **bukan** aplikasi DE.
+
 ## Stack
 
 | Lapis | Teknologi |
@@ -94,6 +99,12 @@ penuh lewat Settings (persisten di `~/.config/pluto/settings.json`):
 tema (default **monochrome**), warna aksen, wallpaper (vortex foto
 default, pegunungan, aurora, solid, URL custom), opacity/blur kaca,
 posisi rail, widget jam/sesi, format 24 jam, dan animasi GSAP.
+Klasifikasi paket di launcher mengikuti `docs/linux-layers.md`:
+bootloader/kernel/shell adalah profil sistem — muncul di Settings
+(_system picker_ yang menulis file preferensi yang sama dengan TTY),
+bukan window; tool CLI membuka TTY. Berpindah DE ↔ TTY menjaga sesi
+yang sama: Terminal tetap ter-mount tersembunyi di belakang Pluto,
+jadi tidak login ulang dan history/cwd utuh.
 
 ## Shell
 

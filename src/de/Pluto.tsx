@@ -1,7 +1,9 @@
 import { For, Show, createMemo, createSignal, onCleanup, onMount, type JSX } from "solid-js";
 import gsap from "gsap";
+import { createStore, produce } from "solid-js/store";
 import {
   Calculator,
+  FileText,
   Folder,
   Globe,
   Minus,
@@ -11,17 +13,25 @@ import {
   Search,
   Settings as SettingsIcon,
   TerminalSquare,
-  Volume2,
-  VolumeX,
   Wifi,
   WifiOff,
   X,
 } from "lucide-solid";
+import { kernel } from "../lib/bridge";
+import { KERNEL_PREF_PATH, KERNEL_VARIANTS } from "../lib/kernelVariant";
+import { SHELL_PREF_PATH, KNOWN_SHELLS } from "../shell/shell";
+import { BOOTLOADER_PREF_PATH, BOOTLOADER_STYLES } from "../shell/commands/bootloader";
 import { VenusApp } from "./apps/Venus";
+import { TextEditorApp } from "./apps/TextEditor";
 import { CalculatorApp } from "./apps/Calculator";
 import { BrowserApp } from "./apps/Browser";
 import { SettingsApp } from "./apps/Settings";
-import { InstalledAppFrame, loadInstalledApps, type InstalledAppInfo } from "./apps/InstalledApp";
+import {
+  InstalledAppFrame,
+  classifyInstalledApp,
+  loadInstalledApps,
+  type InstalledAppInfo,
+} from "./apps/InstalledApp";
 import {
   DEFAULT_PLUTO_SETTINGS,
   loadPlutoSettings,
@@ -31,7 +41,7 @@ import {
 } from "./settings";
 import vortexWallpaper from "../assets/wallpaper-vortex.jpg";
 
-export type PlutoExitReason = "tty" | "poweroff" | "reboot";
+export type PlutoExitReason = "tty" | "logout" | "poweroff" | "reboot";
 
 interface PlutoProps {
   onExit: (reason: PlutoExitReason) => void;
@@ -50,6 +60,7 @@ interface WinState {
   minimized: boolean;
   z: number;
   installed?: InstalledAppInfo;
+  editorPath?: string;
 }
 
 const APPS: Array<{
@@ -77,14 +88,18 @@ function builtinById(id: string) {
  * Default theme is monochrome over the vortex wallpaper.
  */
 export function Pluto(props: PlutoProps) {
-  const [windows, setWindows] = createSignal<WinState[]>([]);
+  const [windows, setWindows] = createStore<WinState[]>([]);
   const [launcherOpen, setLauncherOpen] = createSignal(false);
   const [query, setQuery] = createSignal("");
   const [now, setNow] = createSignal(new Date());
   const [wifiOn, setWifiOn] = createSignal(true);
-  const [muted, setMuted] = createSignal(false);
   const [settings, setSettings] = createSignal<PlutoSettings>({ ...DEFAULT_PLUTO_SETTINGS });
   const [installedApps, setInstalledApps] = createSignal<InstalledAppInfo[]>([]);
+  const [prefShell, setPrefShell] = createSignal("zsh");
+  const [prefBootloader, setPrefBootloader] = createSignal("space");
+  const [prefKernel, setPrefKernel] = createSignal("vanilla");
+  const [wifiOpen, setWifiOpen] = createSignal(false);
+  const [wifiLines, setWifiLines] = createSignal<string[]>([]);
   let zCounter = 10;
   let searchInput: HTMLInputElement | undefined;
   const winEls = new Map<string, HTMLDivElement>();
@@ -105,9 +120,32 @@ export function Pluto(props: PlutoProps) {
     void loadInstalledApps().then(setInstalledApps);
   };
 
+  const selectPref = (
+    path: string,
+    value: string,
+    setter: (v: string) => void,
+  ): void => {
+    setter(value);
+    void kernel.writeAtomic(path, `${value}\n`).catch(() => undefined);
+  };
+
   onMount(() => {
     void loadPlutoSettings().then(setSettings);
     refreshInstalled();
+    void (async () => {
+      try {
+        const shell = (await kernel.read(SHELL_PREF_PATH)).trim().toLowerCase();
+        if (shell) setPrefShell(shell);
+      } catch { /* default */ }
+      try {
+        const boot = (await kernel.read(BOOTLOADER_PREF_PATH)).trim().toLowerCase();
+        if (boot) setPrefBootloader(boot);
+      } catch { /* default */ }
+      try {
+        const kern = (await kernel.read(KERNEL_PREF_PATH)).trim().toLowerCase();
+        if (kern) setPrefKernel(kern);
+      } catch { /* default */ }
+    })();
     const timer = window.setInterval(() => setNow(new Date()), 1000);
     onCleanup(() => window.clearInterval(timer));
 
@@ -135,9 +173,8 @@ export function Pluto(props: PlutoProps) {
   });
 
   const patchWindow = (id: WinId, patch: Partial<WinState>): void => {
-    setWindows((previous) =>
-      previous.map((win) => (win.id === id ? { ...win, ...patch } : win)),
-    );
+    const win = windows.find((w) => w.id === id);
+    if (win) Object.assign(win, patch);
   };
 
   const focusWindow = (id: WinId): void => {
@@ -148,57 +185,64 @@ export function Pluto(props: PlutoProps) {
   const launchBuiltin = (id: BuiltinAppId): void => {
     setLauncherOpen(false);
     setQuery("");
-    if (windows().some((win) => win.id === id)) {
+    if (windows.some((win) => win.id === id)) {
       focusWindow(id);
       return;
     }
     const app = builtinById(id)!;
-    const offset = windows().length * 34;
+    const offset = windows.length * 34;
     zCounter += 1;
-    setWindows((previous) => [
-      ...previous,
-      {
-        id,
-        label: app.label,
-        x: Math.max(170, 210 + offset),
-        y: Math.max(56, 84 + offset),
-        w: app.w,
-        h: app.h,
-        minimized: false,
-        z: zCounter,
-      },
-    ]);
+    setWindows(
+      produce((draft) => {
+        draft.push({
+          id,
+          label: app.label,
+          x: Math.max(170, 210 + offset),
+          y: Math.max(56, 84 + offset),
+          w: app.w,
+          h: app.h,
+          minimized: false,
+          z: zCounter,
+        });
+      }),
+    );
   };
 
   const launchInstalled = (pkg: InstalledAppInfo): void => {
     setLauncherOpen(false);
     setQuery("");
-    if (windows().some((win) => win.id === pkg.id)) {
+    if (windows.some((win) => win.id === pkg.id)) {
       focusWindow(pkg.id);
       return;
     }
-    const offset = windows().length * 34;
+    const offset = windows.length * 34;
     zCounter += 1;
-    setWindows((previous) => [
-      ...previous,
-      {
-        id: pkg.id,
-        label: pkg.name,
-        x: Math.max(170, 210 + offset),
-        y: Math.max(56, 84 + offset),
-        w: 760,
-        h: 520,
-        minimized: false,
-        z: zCounter,
-        installed: pkg,
-      },
-    ]);
+    setWindows(
+      produce((draft) => {
+        draft.push({
+          id: pkg.id,
+          label: pkg.name,
+          x: Math.max(170, 210 + offset),
+          y: Math.max(56, 84 + offset),
+          w: 760,
+          h: 520,
+          minimized: false,
+          z: zCounter,
+          installed: pkg,
+        });
+      }),
+    );
   };
 
   const closeWindow = (id: WinId): void => {
     const el = winEls.get(id);
     const remove = (): void => {
-      setWindows((previous) => previous.filter((win) => win.id !== id));
+      setWindows(
+        produce((draft) => {
+          const index = draft.findIndex((win) => win.id === id);
+          if (index >= 0) draft.splice(index, 1);
+        }),
+      );
       winEls.delete(id);
     };
     if (el && animEnabled()) {
@@ -223,62 +267,100 @@ export function Pluto(props: PlutoProps) {
   };
 
   const dragStart = (event: PointerEvent, id: WinId): void => {
-    const win = windows().find((w) => w.id === id);
+    const win = windows.find((w) => w.id === id);
     if (!win) return;
-    const target = event.currentTarget as HTMLElement;
-    target.setPointerCapture(event.pointerId);
     const startX = event.clientX - win.x;
     const startY = event.clientY - win.y;
     const move = (moveEvent: PointerEvent): void => {
-      patchWindow(id, {
-        x: Math.max(0, moveEvent.clientX - startX),
-        y: Math.max(0, moveEvent.clientY - startY),
-      });
+      const w = windows.find((t) => t.id === id);
+      if (w) {
+        w.x = Math.max(0, moveEvent.clientX - startX);
+        w.y = Math.max(0, moveEvent.clientY - startY);
+      }
     };
     const up = (): void => {
-      target.removeEventListener("pointermove", move);
-      target.removeEventListener("pointerup", up);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
     };
-    target.addEventListener("pointermove", move);
-    target.addEventListener("pointerup", up);
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
   };
 
   const resizeStart = (event: PointerEvent, id: WinId): void => {
     event.preventDefault();
     event.stopPropagation();
-    const win = windows().find((w) => w.id === id);
+    const win = windows.find((w) => w.id === id);
     if (!win) return;
-    const target = event.currentTarget as HTMLElement;
-    target.setPointerCapture(event.pointerId);
     const startX = event.clientX;
     const startY = event.clientY;
     const startW = win.w;
     const startH = win.h;
     const move = (moveEvent: PointerEvent): void => {
-      patchWindow(id, {
-        w: Math.max(260, startW + (moveEvent.clientX - startX)),
-        h: Math.max(180, startH + (moveEvent.clientY - startY)),
-      });
+      const w = windows.find((t) => t.id === id);
+      if (w) {
+        w.w = Math.max(260, startW + (moveEvent.clientX - startX));
+        w.h = Math.max(180, startH + (moveEvent.clientY - startY));
+      }
     };
     const up = (): void => {
-      target.removeEventListener("pointermove", move);
-      target.removeEventListener("pointerup", up);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
     };
-    target.addEventListener("pointermove", move);
-    target.addEventListener("pointerup", up);
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+
+  const launchEditor = (path: string, name: string): void => {
+    const id = `editor:${path}`;
+    if (windows.some((win) => win.id === id)) {
+      focusWindow(id);
+      return;
+    }
+    const offset = windows.length * 34;
+    zCounter += 1;
+    setWindows(
+      produce((draft) => {
+        draft.push({
+          id,
+          label: name,
+          x: Math.max(170, 240 + offset),
+          y: Math.max(56, 110 + offset),
+          w: 640,
+          h: 480,
+          minimized: false,
+          z: zCounter,
+          editorPath: path,
+        });
+      }),
+    );
   };
 
   const launcherMatches = createMemo(() => {
     const q = query().trim().toLowerCase();
+    const hit = (label: string, id: string): boolean =>
+      !q || label.toLowerCase().includes(q) || id.toLowerCase().includes(q);
     const builtin = APPS.filter((app) => !q || app.label.toLowerCase().includes(q));
-    const installed = installedApps().filter(
-      (pkg) =>
-        !q ||
-        pkg.name.toLowerCase().includes(q) ||
-        pkg.id.toLowerCase().includes(q),
-    );
-    return { builtin, installed };
+    const all = installedApps();
+    return {
+      builtin,
+      windowApps: all.filter((pkg) => classifyInstalledApp(pkg) === "app" && hit(pkg.name, pkg.id)),
+      profiles: all.filter((pkg) => classifyInstalledApp(pkg) === "profile" && hit(pkg.name, pkg.id)),
+      cliTools: all.filter((pkg) => classifyInstalledApp(pkg) === "cli" && hit(pkg.name, pkg.id)),
+    };
   });
+
+  const scanWifi = (): void => {
+    setWifiOpen((open) => !open);
+    if (!wifiOpen()) return;
+    setWifiLines(["Scanning…"]);
+    void kernel
+      .wifiScan()
+      .then((report) => {
+        const lines = report.stdout.split("\n").map((l) => l.trim()).filter(Boolean).slice(0, 8);
+        setWifiLines(lines.length > 0 ? lines : ["No networks found"]);
+      })
+      .catch(() => setWifiLines(["Wi-Fi scan unavailable"]));
+  };
 
   const clockTime = (): string =>
     now().toLocaleTimeString(undefined, {
@@ -298,15 +380,44 @@ export function Pluto(props: PlutoProps) {
 
   const renderContent = (win: WinState): JSX.Element => {
     if (win.installed) return <InstalledAppFrame app={win.installed} />;
+    if (win.editorPath) return <TextEditorApp path={win.editorPath} name={win.label} />;
     switch (win.id) {
       case "venus":
-        return <VenusApp />;
+        return <VenusApp onOpenFile={launchEditor} />;
       case "calc":
         return <CalculatorApp />;
       case "browser":
         return <BrowserApp />;
       case "settings":
-        return <SettingsApp settings={settings()} onChange={applySettings} />;
+        return (
+          <SettingsApp
+            settings={settings()}
+            onChange={applySettings}
+            system={{
+              currentShell: prefShell,
+              currentBootloader: prefBootloader,
+              currentKernel: prefKernel,
+              shells: KNOWN_SHELLS.map((name) => ({
+                name,
+                installed: installedApps().some((pkg) => pkg.id === `com.cosmos.shell.${name}`),
+              })),
+              bootloaders: BOOTLOADER_STYLES.map((name) => ({
+                name,
+                installed:
+                  name === "space" ||
+                  installedApps().some((pkg) => pkg.id === `com.cosmos.bootloader.${name}`),
+              })),
+              kernels: KERNEL_VARIANTS.map((variant) => ({
+                name: variant.name,
+                label: variant.label,
+                installed: installedApps().some((pkg) => pkg.id === `com.cosmos.kernel.${variant.name}`),
+              })),
+              onSelectShell: (name) => selectPref(SHELL_PREF_PATH, name, setPrefShell),
+              onSelectBootloader: (name) => selectPref(BOOTLOADER_PREF_PATH, name, setPrefBootloader),
+              onSelectKernel: (name) => selectPref(KERNEL_PREF_PATH, name, setPrefKernel),
+            }}
+          />
+        );
       default:
         return <div class="grid h-full place-items-center text-white/50">Unknown app</div>;
     }
@@ -319,8 +430,8 @@ export function Pluto(props: PlutoProps) {
 
   const statusClass = (): string =>
     settings().railSide === "bottom"
-      ? "absolute right-3 top-3 z-40 flex items-center gap-1 rounded-full p-1.5"
-      : "absolute bottom-3 left-3 z-40 flex items-center gap-1 rounded-full p-1.5";
+      ? "absolute right-3 top-3 z-40"
+      : "absolute bottom-3 left-3 z-40";
 
   return (
     <div
@@ -380,7 +491,7 @@ export function Pluto(props: PlutoProps) {
             <For each={APPS}>
               {(app) => {
                 const Icon = app.icon;
-                const isOpen = () => windows().some((win) => win.id === app.id);
+                const isOpen = () => windows.some((win) => win.id === app.id);
                 return (
                   <button
                     type="button"
@@ -417,9 +528,9 @@ export function Pluto(props: PlutoProps) {
               <Search size={16} />
             </button>
           </div>
-          <Show when={installedApps().length > 0}>
+          <Show when={installedApps().some((pkg) => classifyInstalledApp(pkg) === "app")}>
             <div class="mt-1.5 grid max-h-28 grid-cols-3 gap-1.5 overflow-y-auto border-t border-white/10 pt-1.5">
-              <For each={installedApps()}>
+              <For each={installedApps().filter((pkg) => classifyInstalledApp(pkg) === "app")}>
                 {(pkg) => (
                   <button
                     type="button"
@@ -447,55 +558,67 @@ export function Pluto(props: PlutoProps) {
             >
               Switch to TTY
             </button>
+            <button
+              type="button"
+              class="mt-1.5 w-full rounded-full px-3 py-1 text-[11px] text-white/45 transition-colors hover:bg-white/[0.06] hover:text-white/75"
+              onClick={() => props.onExit("logout")}
+            >
+              Log out
+            </button>
           </div>
         </Show>
       </div>
 
       {/* status pill */}
-      <div class={statusClass()} style={panelStyle()}>
-        <button
-          type="button"
-          class="rounded-full p-1.5 text-white/75 transition-colors hover:bg-white/10 hover:text-white"
-          title={wifiOn() ? "Wi-Fi on" : "Wi-Fi off"}
-          aria-label={wifiOn() ? "Wi-Fi on" : "Wi-Fi off"}
-          onClick={() => setWifiOn((on) => !on)}
-        >
-          {wifiOn() ? <Wifi size={15} /> : <WifiOff size={15} />}
-        </button>
-        <button
-          type="button"
-          class="rounded-full p-1.5 text-white/75 transition-colors hover:bg-white/10 hover:text-white"
-          title={muted() ? "Unmute" : "Mute"}
-          aria-label={muted() ? "Unmute" : "Mute"}
-          onClick={() => setMuted((m) => !m)}
-        >
-          {muted() ? <VolumeX size={15} /> : <Volume2 size={15} />}
-        </button>
-        <button
-          type="button"
-          class="rounded-full p-1.5 text-white/75 transition-colors hover:bg-white/10 hover:text-white"
-          title="Reboot"
-          aria-label="Reboot"
-          onClick={() => props.onExit("reboot")}
-        >
-          <RotateCw size={15} />
-        </button>
-        <button
-          type="button"
-          class="rounded-full p-1.5 text-white/75 transition-colors hover:bg-white/10 hover:text-white"
-          title="Power off"
-          aria-label="Power off"
-          onClick={() => props.onExit("poweroff")}
-        >
-          <Power size={15} />
-        </button>
+      <div class={statusClass()}>
+        <Show when={wifiOpen()}>
+          <div
+            class={`absolute ${settings().railSide === "bottom" ? "top-full right-0 mt-2" : "bottom-full left-0 mb-2"} w-72 rounded-2xl p-3`}
+            style={panelStyle()}
+          >
+            <div class="mb-1.5 text-[10px] uppercase tracking-[0.18em] text-white/40">Wi-Fi networks</div>
+            <For each={wifiLines()}>
+              {(line) => <div class="truncate py-0.5 font-mono text-[11px] text-white/75">{line}</div>}
+            </For>
+          </div>
+        </Show>
+        <div class="flex items-center gap-1 rounded-full p-1.5" style={panelStyle()}>
+          <button
+            type="button"
+            class="rounded-full p-1.5 text-white/75 transition-colors hover:bg-white/10 hover:text-white"
+            title="Wi-Fi networks"
+            aria-label="Wi-Fi networks"
+            aria-expanded={wifiOpen()}
+            onClick={() => scanWifi()}
+          >
+            {wifiOn() ? <Wifi size={15} /> : <WifiOff size={15} />}
+          </button>
+          <button
+            type="button"
+            class="rounded-full p-1.5 text-white/75 transition-colors hover:bg-white/10 hover:text-white"
+            title="Reboot"
+            aria-label="Reboot"
+            onClick={() => props.onExit("reboot")}
+          >
+            <RotateCw size={15} />
+          </button>
+          <button
+            type="button"
+            class="rounded-full p-1.5 text-white/75 transition-colors hover:bg-white/10 hover:text-white"
+            title="Power off"
+            aria-label="Power off"
+            onClick={() => props.onExit("poweroff")}
+          >
+            <Power size={15} />
+          </button>
+        </div>
       </div>
 
       {/* windows */}
-      <For each={windows()}>
+      <For each={windows}>
         {(win) => {
           const meta = builtinById(win.id);
-          const Icon = win.installed ? Package : meta!.icon;
+          const Icon = win.installed ? Package : win.editorPath ? FileText : meta!.icon;
           return (
             <Show when={!win.minimized}>
               <div
@@ -582,10 +705,13 @@ export function Pluto(props: PlutoProps) {
                 onInput={(event) => setQuery(event.currentTarget.value)}
                 onKeyDown={(event) => {
                   if (event.key === "Enter") {
-                    const firstBuiltin = launcherMatches().builtin[0];
-                    const firstInstalled = launcherMatches().installed[0];
+                    const m = launcherMatches();
+                    const firstBuiltin = m.builtin[0];
+                    const firstInstalled = m.windowApps[0];
                     if (firstBuiltin) launchBuiltin(firstBuiltin.id);
                     else if (firstInstalled) launchInstalled(firstInstalled);
+                    else if (m.profiles[0]) launchBuiltin("settings");
+                    else if (m.cliTools[0]) props.onExit("tty");
                   }
                 }}
                 aria-label="Search apps"
@@ -593,6 +719,9 @@ export function Pluto(props: PlutoProps) {
               <Search size={17} class="shrink-0 text-white/40" />
             </div>
             <div class="mt-3 grid max-h-[50vh] grid-cols-3 gap-2.5 overflow-y-auto">
+              <Show when={launcherMatches().builtin.length > 0 || launcherMatches().windowApps.length > 0}>
+                <div class="col-span-3 pt-1 text-[10px] uppercase tracking-[0.18em] text-white/35">Apps</div>
+              </Show>
               <For each={launcherMatches().builtin}>
                 {(app) => {
                   const Icon = app.icon;
@@ -608,7 +737,7 @@ export function Pluto(props: PlutoProps) {
                   );
                 }}
               </For>
-              <For each={launcherMatches().installed}>
+              <For each={launcherMatches().windowApps}>
                 {(pkg) => (
                   <button
                     type="button"
@@ -623,7 +752,52 @@ export function Pluto(props: PlutoProps) {
                   </button>
                 )}
               </For>
-              <Show when={launcherMatches().builtin.length === 0 && launcherMatches().installed.length === 0}>
+              <Show when={launcherMatches().profiles.length > 0}>
+                <div class="col-span-3 pt-1 text-[10px] uppercase tracking-[0.18em] text-white/35">System profiles</div>
+              </Show>
+              <For each={launcherMatches().profiles}>
+                {(pkg) => (
+                  <button
+                    type="button"
+                    class="flex h-24 flex-col justify-between rounded-xl bg-white/[0.06] p-3 text-left transition-colors hover:bg-white/[0.11]"
+                    onClick={() => launchBuiltin("settings")}
+                    title="System profile — select it in Settings"
+                  >
+                    <SettingsIcon size={18} class="text-white/60" />
+                    <span class="min-w-0">
+                      <span class="block truncate text-[13px] text-white/85">{pkg.name}</span>
+                      <span class="block truncate text-[10px] text-white/40">profile · Settings</span>
+                    </span>
+                  </button>
+                )}
+              </For>
+              <Show when={launcherMatches().cliTools.length > 0}>
+                <div class="col-span-3 pt-1 text-[10px] uppercase tracking-[0.18em] text-white/35">Tools (TTY)</div>
+              </Show>
+              <For each={launcherMatches().cliTools}>
+                {(pkg) => (
+                  <button
+                    type="button"
+                    class="flex h-24 flex-col justify-between rounded-xl bg-white/[0.06] p-3 text-left transition-colors hover:bg-white/[0.11]"
+                    onClick={() => props.onExit("tty")}
+                    title="CLI tool — use it in the TTY"
+                  >
+                    <TerminalSquare size={18} class="text-white/60" />
+                    <span class="min-w-0">
+                      <span class="block truncate text-[13px] text-white/85">{pkg.name}</span>
+                      <span class="block truncate text-[10px] text-white/40">TTY tool</span>
+                    </span>
+                  </button>
+                )}
+              </For>
+              <Show
+                when={
+                  launcherMatches().builtin.length === 0 &&
+                  launcherMatches().windowApps.length === 0 &&
+                  launcherMatches().profiles.length === 0 &&
+                  launcherMatches().cliTools.length === 0
+                }
+              >
                 <div class="col-span-3 py-6 text-center text-[13px] text-white/40">
                   No apps match “{query()}”
                 </div>

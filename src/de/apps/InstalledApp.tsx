@@ -11,6 +11,26 @@ export interface InstalledAppInfo {
   size: number;
 }
 
+export type InstalledPkgClass = "app" | "profile" | "cli" | "library";
+
+/**
+ * DE classification (skill de-apps): system-layer packages are profiles,
+ * never launchable windows. Order matters: id prefixes win over kind.
+ */
+export function classifyInstalledApp(pkg: { id: string; kind: string }): InstalledPkgClass {
+  if (
+    pkg.id.startsWith("com.cosmos.shell.") ||
+    pkg.id.startsWith("com.cosmos.bootloader.") ||
+    pkg.id.startsWith("com.cosmos.kernel.")
+  ) {
+    return "profile";
+  }
+  if (pkg.kind === "shell") return "profile";
+  if (pkg.kind === "lib" || pkg.kind === "theme") return "library";
+  if (pkg.kind === "app") return "app";
+  return "cli";
+}
+
 /** Read Atlas installed DB + current pointers; skip Pluto itself. */
 export async function loadInstalledApps(): Promise<InstalledAppInfo[]> {
   if (!bridgeAvailable()) return [];
