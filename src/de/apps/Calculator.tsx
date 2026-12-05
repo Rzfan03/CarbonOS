@@ -185,13 +185,14 @@ export function CalculatorApp() {
             type="button"
             class={`rounded-lg text-[15px] transition-colors ${
               key === "="
-                ? "bg-[#c6c6c6] font-semibold text-black hover:bg-white"
+                ? "font-semibold text-black hover:brightness-110"
                 : key === "C"
                   ? "bg-white/[0.07] text-[#ff9d8a] hover:bg-white/[0.12]"
                   : ["+", "-", "*", "/", "(", ")", "%"].includes(key)
                     ? "bg-white/[0.07] text-white/80 hover:bg-white/[0.12]"
                     : "bg-white/[0.04] text-white hover:bg-white/[0.10]"
             }`}
+            style={key === "=" ? { background: "var(--pluto-accent, #c6c6c6)" } : undefined}
             onClick={() => press(key)}
           >
             {key}

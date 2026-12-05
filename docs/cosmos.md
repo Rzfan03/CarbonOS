@@ -87,7 +87,13 @@ lewat kernel bridge), **Calculator** (evaluator aman tanpa `eval()`),
 dan **Web Browser** (address bar + history + start page). Dari TTY:
 `os de start`; kembali ke TTY dari tombol Switch to TTY di Pluto
 (service tetap jalan). Paket Atlas-nya adalah snapshot portabel;
-implementasi kanoniknya di `src/de/`.
+implementasi kanoniknya di `src/de/`. Launcher menampilkan aplikasi
+bawaan **dan semua paket Atlas yang terinstall** (dari DB Atlas +
+`/apps/<id>/current`) — klik untuk membukanya di window. Kustomisasi
+penuh lewat Settings (persisten di `~/.config/pluto/settings.json`):
+tema (default **monochrome**), warna aksen, wallpaper (vortex foto
+default, pegunungan, aurora, solid, URL custom), opacity/blur kaca,
+posisi rail, widget jam/sesi, format 24 jam, dan animasi GSAP.
 
 ## Shell
 
