@@ -318,8 +318,9 @@ export class Atlas {
 
   async index(force = false): Promise<RepoPackage[]> {
     await this.ensureBootstrap();
-    if (this.cache && !force) return this.cache;
+    // Realtime: re-scan sources every call; no stale cache.
     await this.mergeGithubOrgSources();
+    this.cache = null;
     const repos = await this.repos();
     const enabled = repos.filter((repo) => repo.enabled);
     if (enabled.length === 0) throw new AtlasError("no enabled repos — add one with atlas repo add");
@@ -472,13 +473,21 @@ export class Atlas {
    * app/lib/tool and the repo is skipped.
    */
   private async mergeGithubOrgSources(): Promise<void> {
-    let sources: AtlasSource[] = [];
+    let sources: AtlasSource[] = [...DEFAULT_SOURCES];
     try {
       const raw = JSON.parse(await kernel.read(SOURCES_FILE)) as { sources?: AtlasSource[] };
-      if (Array.isArray(raw.sources)) sources = raw.sources;
+      if (Array.isArray(raw.sources)) sources = [...DEFAULT_SOURCES, ...raw.sources];
     } catch {
-      return;
+      // defaults still apply
     }
+    // No login manager is a default; it is installable on demand.
+    sources = sources.filter(
+      (source) =>
+        !(
+          source.name === "orbit-login-manager" &&
+          source.url === "https://github.com/cosmos-env/orbit-login-manager"
+        ),
+    );
     if (sources.length === 0) return;
 
     let repos: RepoConfig[] = [];

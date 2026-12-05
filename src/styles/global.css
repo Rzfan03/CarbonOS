@@ -1,6 +1,5 @@
 @import "tailwindcss";
 @import "@fontsource-variable/jetbrains-mono";
-@import "@fontsource-variable/space-grotesk";
 
 @theme {
   --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, monospace;

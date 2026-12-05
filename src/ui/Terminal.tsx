@@ -35,12 +35,6 @@ const TONE: Record<Tone, string> = {
   accent: "text-amber",
 };
 
-const MODE_NOTE: Record<RunMode, string> = {
-  normal: "normal boot · atlas watch enabled",
-  safe: "safe mode · atlas watch held down",
-  rescue: "rescue shell · registry services disabled",
-};
-
 export function Terminal(props: TerminalProps) {
   const [lines, setLines] = createSignal<Line[]>([]);
   const [input, setInput] = createSignal("");
@@ -331,12 +325,11 @@ export function Terminal(props: TerminalProps) {
 
   return (
     <div
-      class="relative flex h-full flex-col overflow-hidden bg-void-950"
+      class="relative flex h-full flex-col overflow-hidden bg-black text-[#c6c6c6]"
       onClick={() => {
         if (!editor()) inputTarget?.focus();
       }}
     >
-      <div class="scanlines pointer-events-none absolute inset-0 z-10" />
       <div
         ref={scrollTarget}
         onScroll={onScroll}
@@ -374,7 +367,7 @@ export function Terminal(props: TerminalProps) {
 
       <Show when={editor()}>
         {(state) => (
-          <div class="absolute inset-0 z-20 flex flex-col bg-void-950/97 backdrop-blur-[2px]">
+          <div class="absolute inset-0 z-20 flex flex-col bg-black">
             <div class="flex items-center justify-between border-b border-white/10 px-5 py-3 text-[12px]">
               <span class="text-amber">editing</span>
               <span class="truncate px-4 text-ice-300">{state().path}</span>
@@ -384,7 +377,7 @@ export function Terminal(props: TerminalProps) {
               ref={editorTarget}
               value={state().value}
               spellcheck={false}
-              class="min-h-0 flex-1 resize-none bg-transparent px-5 py-4 font-mono text-[13px] leading-[1.55] text-ice-300 outline-none selection:bg-phosphor/20"
+              class="min-h-0 flex-1 resize-none bg-transparent px-5 py-4 font-mono text-[13px] leading-[1.55] text-[#c6c6c6] outline-none"
               onInput={(event) => setEditor({ ...state(), value: event.currentTarget.value })}
               onKeyDown={editorKeydown}
             />
