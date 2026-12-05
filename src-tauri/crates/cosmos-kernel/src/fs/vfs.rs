@@ -121,7 +121,7 @@ impl Vfs {
         )?;
         self.write_if_missing(
             "/usr/share/cosmos/logo.txt",
-            "    .-~~~-.\n .'  .-.  '.\n/   ( @ )   \\\n|     '-'     |\n \\           /\n  '.       .'\n    '-...-'\n",
+            "    * * * *\n  *         *\n *   .-.   \n*   ( @ )  \n *   '-'   \n  *         *\n    * * * *\n",
         )?;
         self.write_if_missing(
             "/home/cosmos/welcome.md",

@@ -38,8 +38,8 @@ Yang terdeteksi sebagai OS adalah **Cosmos**, bukan OS host Tauri:
 - `kernel` → `cosmos-kernel <versi>`
 - `host` → hostname/arch mesin host (telemetri `sysinfo`, bukan identitas OS)
 
-Logo resmi Cosmos adalah black hole ASCII mini (`(@)` di tengah ring
-akresi) — sumber tunggal di `src/lib/logo.ts`, dipakai banner
+Logo resmi Cosmos adalah huruf C dari bintang dengan black hole `(@)`
+di tengahnya (bentuk luar angkasa) — sumber tunggal di `src/lib/logo.ts`, dipakai banner
 fastfetch/sys info. Kernel juga men-seed `/etc/os-release`
 (`ID=cosmos`, `LOGO=cosmos`, `VERSION_CODENAME=Aster`) dan
 `/usr/share/cosmos/logo.txt`, supaya alat yang membaca os-release

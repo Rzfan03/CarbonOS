@@ -139,7 +139,7 @@ describe("sys fastfetch", () => {
     const io = makeIO();
     expect(await shell.execute("fastfetch", io)).toBe(0);
     const text = io.out.join("\n");
-    expect(text).toContain(".-~~~-.");
+    expect(text).toContain("* * * *");
     expect(text).toContain("cosmos@cosmos");
     expect(text).toContain('Cosmos 0.1.0 "Aster"');
   });

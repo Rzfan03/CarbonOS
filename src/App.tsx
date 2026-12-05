@@ -8,6 +8,7 @@ import { Terminal } from "./ui/Terminal";
 type Screen =
   | { kind: "space" }
   | { kind: "boot"; mode: RunMode; init: Spacenite }
+  | { kind: "shutdown"; reason: "reboot" | "poweroff"; init: Spacenite }
   | { kind: "session"; mode: RunMode; init: Spacenite }
   | { kind: "halted"; reason: string };
 
@@ -76,26 +77,18 @@ export function App() {
       void init?.shutdown("logout").finally(() => setScreen({ kind: "space" }));
       return;
     }
-    if (reason === "reboot") {
-      // Real reboot semantics: await stage-3 shutdown, drop volatile
-      // caches, only then hand back to the bootloader for a fresh boot.
-      void (async () => {
-        try {
-          await init?.shutdown("reboot");
-        } catch {
-          // shutdown must not block the reboot
-        }
-        await clearRebootCaches().catch(() => undefined);
+    if (reason === "reboot" || reason === "poweroff") {
+      // Show the systemd-style shutdown stream; BootScreen drives stage 3.
+      // Reboot additionally drops volatile caches before the bootloader.
+      if (init) {
+        setScreen({ kind: "shutdown", reason, init });
+      } else if (reason === "poweroff") {
+        setScreen({ kind: "halted", reason: "session powered off" });
+      } else {
         setScreen({ kind: "space" });
-      })();
+      }
       return;
     }
-    void init?.shutdown(reason);
-    if (reason === "poweroff") {
-      setScreen({ kind: "halted", reason: "session powered off" });
-      return;
-    }
-    setScreen({ kind: "space" });
   };
 
   return (
@@ -115,9 +108,35 @@ export function App() {
             <BootScreen
               spacenite={screenNow.init}
               mode={screenNow.mode}
+              phase="boot"
               onReady={() =>
                 setScreen({ kind: "session", mode: screenNow.mode, init: screenNow.init })
               }
+            />
+          );
+        })()}
+      </Show>
+
+      <Show when={screen().kind === "shutdown"}>
+        {(() => {
+          const screenNow = current();
+          if (screenNow.kind !== "shutdown") return null;
+          const reason = screenNow.reason;
+          return (
+            <BootScreen
+              spacenite={screenNow.init}
+              mode="normal"
+              phase="shutdown"
+              shutdownReason={reason}
+              onReady={() => {
+                if (reason === "reboot") {
+                  void clearRebootCaches()
+                    .catch(() => undefined)
+                    .finally(() => setScreen({ kind: "space" }));
+                } else {
+                  setScreen({ kind: "halted", reason: "session powered off" });
+                }
+              }}
             />
           );
         })()}
