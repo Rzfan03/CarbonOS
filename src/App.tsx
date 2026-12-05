@@ -1,5 +1,5 @@
 import { Show, createSignal, onMount } from "solid-js";
-import { Space } from "./boot/Space";
+import { SpaceBootLoader } from "./boot/SpaceBootLoader";
 import { Spacenite, type RunMode } from "./init/spacenite";
 import { kernel } from "./lib/bridge";
 import { Terminal } from "./ui/Terminal";
@@ -41,7 +41,7 @@ function createInit(mode: RunMode): Spacenite {
   return init;
 }
 
-/** Text-mode Cosmos: GRUB-style bootloader -> tty1. No desktop GUI. */
+/** Text-mode Cosmos: SpaceBootLoader -> tty1. No desktop GUI. */
 export function App() {
   const [screen, setScreen] = createSignal<Screen>({ kind: "space" });
 
@@ -75,7 +75,7 @@ export function App() {
   return (
     <div class="h-full w-full bg-black font-mono text-[#c6c6c6]">
       <Show when={screen().kind === "space"}>
-        <Space
+        <SpaceBootLoader
           onBoot={startBoot}
           onPowerOff={() => setScreen({ kind: "halted", reason: "power off requested" })}
         />

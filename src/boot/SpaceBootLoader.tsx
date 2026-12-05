@@ -1,7 +1,7 @@
 import { createSignal, onCleanup, onMount } from "solid-js";
 import type { RunMode } from "../init/spacenite";
 
-interface SpaceProps {
+interface SpaceBootLoaderProps {
   onBoot: (mode: RunMode) => void;
   onPowerOff: () => void;
 }
@@ -16,8 +16,8 @@ const MENU: Entry[] = [
   { mode: "off", label: "Power off" },
 ];
 
-/** Minimal text bootloader, GRUB-style. No desktop chrome, no ornaments. */
-export function Space(props: SpaceProps) {
+/** Minimal text bootloader. No desktop chrome, no ornaments. */
+export function SpaceBootLoader(props: SpaceBootLoaderProps) {
   const [selected, setSelected] = createSignal(0);
   const [countdown, setCountdown] = createSignal(5);
   let timer: number | undefined;
@@ -66,8 +66,8 @@ export function Space(props: SpaceProps) {
 
   return (
     <div class="h-full w-full overflow-hidden bg-black font-mono text-[13px] leading-[1.55] text-[#c6c6c6]">
-      <div class="w-full px-4 pt-[5vh]">
-        <div class="mb-4 text-[13px] text-[#d2d2d2]">GNU GRUB&nbsp; version 2.12</div>
+      <div class="mx-auto w-[min(94%,1100px)] pt-[5vh]">
+        <div class="mb-4 text-[13px] text-[#d2d2d2]">SpaceBootLoader</div>
 
         <div class="w-full border border-[#c6c6c6]">
           {MENU.map((entry, index) => (
