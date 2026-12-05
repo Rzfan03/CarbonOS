@@ -1,13 +1,13 @@
 import { Show, createSignal, onMount } from "solid-js";
+import { Space } from "./boot/Space";
 import { Spacenite, type RunMode } from "./init/spacenite";
 import { kernel } from "./lib/bridge";
 import { Terminal } from "./ui/Terminal";
 
 type Screen =
+  | { kind: "space" }
   | { kind: "session"; mode: RunMode; init: Spacenite }
   | { kind: "halted"; reason: string };
-
-const MODE: RunMode = "normal";
 
 function createInit(mode: RunMode): Spacenite {
   const init = new Spacenite(mode);
@@ -41,32 +41,27 @@ function createInit(mode: RunMode): Spacenite {
   return init;
 }
 
-/** TTY-only Cosmos. No bootloader UI, no login manager, no desktop. */
+/** Text-mode Cosmos: GRUB-style bootloader -> tty1. No desktop GUI. */
 export function App() {
-  const [screen, setScreen] = createSignal<Screen>({
-    kind: "session",
-    mode: MODE,
-    init: createInit(MODE),
-  });
+  const [screen, setScreen] = createSignal<Screen>({ kind: "space" });
 
   const current = (): Screen => screen();
 
+  const startBoot = (mode: RunMode): void => {
+    const init = createInit(mode);
+    setScreen({ kind: "session", mode, init });
+    void init.boot().catch(() => undefined);
+  };
+
   onMount(() => {
-    const screenNow = screen();
-    if (screenNow.kind !== "session") return;
-    void screenNow.init.boot().catch(() => {
-      // Terminal still works; service failures are printed by Spacenite.
-    });
+    // nothing global; Space waits for user
   });
 
   const exitSession = (reason: "logout" | "reboot" | "poweroff"): void => {
     const screenNow = screen();
     const init = screenNow.kind === "session" ? screenNow.init : null;
     if (reason === "logout") {
-      // remount TTY login; Spacenite keeps running
-      const mode = screenNow.kind === "session" ? screenNow.mode : MODE;
-      const existing = init ?? createInit(mode);
-      setScreen({ kind: "session", mode, init: existing });
+      void init?.shutdown("logout").finally(() => setScreen({ kind: "space" }));
       return;
     }
     void init?.shutdown(reason);
@@ -74,16 +69,18 @@ export function App() {
       setScreen({ kind: "halted", reason: "session powered off" });
       return;
     }
-    // reboot: fresh init, back to tty1
-    setScreen({ kind: "session", mode: MODE, init: createInit(MODE) });
-    queueMicrotask(() => {
-      const next = screen();
-      if (next.kind === "session") void next.init.boot().catch(() => undefined);
-    });
+    setScreen({ kind: "space" });
   };
 
   return (
     <div class="h-full w-full bg-black font-mono text-[#c6c6c6]">
+      <Show when={screen().kind === "space"}>
+        <Space
+          onBoot={startBoot}
+          onPowerOff={() => setScreen({ kind: "halted", reason: "power off requested" })}
+        />
+      </Show>
+
       <Show when={screen().kind === "session"}>
         {(() => {
           const screenNow = current();
