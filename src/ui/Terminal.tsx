@@ -40,6 +40,7 @@ export function Terminal(props: TerminalProps) {
   const [input, setInput] = createSignal("");
   const [stage, setStage] = createSignal<Stage>("login");
   const [busy, setBusy] = createSignal(false);
+  const [promptLabel, setPromptLabel] = createSignal<string | null>(null);
   const [editor, setEditor] = createSignal<EditorState | null>(null);
   const [cwdVersion, setCwdVersion] = createSignal(0);
   const [autoScroll, setAutoScroll] = createSignal(true);
@@ -50,6 +51,7 @@ export function Terminal(props: TerminalProps) {
   let inputTarget: HTMLInputElement | undefined;
   let editorTarget: HTMLTextAreaElement | undefined;
   let editorResolve: ((value: string | null) => void) | null = null;
+  let promptResolve: ((value: string | null) => void) | null = null;
 
   const append = (text: string, tone: Tone = "out"): void => {
     const incoming = text.replace(/\r\n/g, "\n").split("\n");
@@ -77,12 +79,25 @@ export function Terminal(props: TerminalProps) {
     props.onExit(reason);
   };
 
+  const openPrompt = (label: string): Promise<string | null> => {
+    if (promptResolve) {
+      promptResolve(null);
+      promptResolve = null;
+    }
+    setPromptLabel(label);
+    queueMicrotask(() => inputTarget?.focus());
+    return new Promise((resolve) => {
+      promptResolve = resolve;
+    });
+  };
+
   const shell = new Shell({
     hostname: "cosmos",
     user: "cosmos",
     mode: props.mode,
     spacenite: props.spacenite,
     openEditor,
+    promptInput: openPrompt,
     clearScreen: () => setLines([]),
     endSession,
   });
@@ -91,6 +106,8 @@ export function Terminal(props: TerminalProps) {
 
   const prompt = (): string => {
     void cwdVersion();
+    const activePrompt = promptLabel();
+    if (activePrompt) return activePrompt;
     if (stage() === "login") return "cosmos login:";
     return shell.prompt();
   };
@@ -104,6 +121,18 @@ export function Terminal(props: TerminalProps) {
   };
 
   const submit = async (): Promise<void> => {
+    if (promptResolve) {
+      const answer = input();
+      const label = promptLabel() ?? "";
+      const resolve = promptResolve;
+      promptResolve = null;
+      setPromptLabel(null);
+      setInput("");
+      append(`${label} ${answer}`, "out");
+      resolve(answer);
+      queueMicrotask(() => inputTarget?.focus());
+      return;
+    }
     if (busy()) return;
     if (stage() === "login") {
       const answer = input().trim();
@@ -179,6 +208,12 @@ export function Terminal(props: TerminalProps) {
       if (busy()) {
         generation += 1;
         setBusy(false);
+        if (promptResolve) {
+          const resolve = promptResolve;
+          promptResolve = null;
+          setPromptLabel(null);
+          resolve(null);
+        }
         append("^C", "warn");
       } else {
         const line = input();
@@ -195,6 +230,7 @@ export function Terminal(props: TerminalProps) {
       }
       return;
     }
+    if (promptLabel()) return;
     if (event.key === "Tab") {
       event.preventDefault();
       if (stage() !== "shell" || busy()) return;
@@ -273,6 +309,10 @@ export function Terminal(props: TerminalProps) {
       if (editorResolve) {
         editorResolve(null);
         editorResolve = null;
+      }
+      if (promptResolve) {
+        promptResolve(null);
+        promptResolve = null;
       }
     });
   });

@@ -95,6 +95,19 @@ export interface InstallResult {
   skipped: string[];
 }
 
+export interface InstallPlan {
+  /** Requested packages that are not installed yet. */
+  install: RepoPackage[];
+  /** Packages whose installed version differs from the resolved one. */
+  upgrade: RepoPackage[];
+  /** Resolution entries already at the resolved version. */
+  skipped: string[];
+  /** Subset of install+upgrade pulled in only as dependencies. */
+  dependencies: RepoPackage[];
+  downloadBytes: number;
+  diskBytes: number;
+}
+
 export interface VerifyFinding {
   id: string;
   level: "ok" | "warn" | "error";
@@ -827,10 +840,56 @@ export class Atlas {
 
   // ------------------------------------------------------------------ install
 
-  async install(specs: string[], options: { offline?: boolean; force?: boolean } = {}): Promise<InstallResult> {
+  /** Resolve and classify an install without committing (apt-style preview). */
+  async plan(specs: string[], options: { offline?: boolean } = {}): Promise<InstallPlan> {
     if (specs.length === 0) throw new AtlasError("nothing to install");
     await this.ensureBootstrap();
     if (!options.offline) {
+      try {
+        await this.sync();
+      } catch (error) {
+        this.emit(`sync skipped: ${error instanceof Error ? error.message : String(error)}`, "warn");
+      }
+    }
+    const requests = specs.map((spec) => parseRequest(spec));
+    const index = await this.index();
+    const requestedIds = new Set(canonicalRequests(requests, index).map((request) => request.id));
+    const resolution = await this.resolve(requests, index);
+    const installed = await this.installed();
+
+    const install: RepoPackage[] = [];
+    const upgrade: RepoPackage[] = [];
+    const skipped: string[] = [];
+    let downloadBytes = 0;
+    let diskBytes = 0;
+    for (const pkg of resolution.order) {
+      const current = installed.packages[pkg.id];
+      if (!current) {
+        install.push(pkg);
+        downloadBytes += pkg.size;
+        diskBytes += pkg.size;
+      } else if (current.version !== pkg.version) {
+        upgrade.push(pkg);
+        downloadBytes += pkg.size;
+        diskBytes += pkg.size - current.size;
+      } else {
+        skipped.push(`${pkg.id}@${pkg.version} already installed`);
+      }
+    }
+    return {
+      install,
+      upgrade,
+      skipped,
+      dependencies: [...install, ...upgrade].filter((pkg) => !requestedIds.has(pkg.id)),
+      downloadBytes,
+      diskBytes,
+    };
+  }
+
+  async install(specs: string[], options: { offline?: boolean; force?: boolean; skipSync?: boolean } = {}): Promise<InstallResult> {
+    if (specs.length === 0) throw new AtlasError("nothing to install");
+    await this.ensureBootstrap();
+    if (!options.offline && !options.skipSync) {
       try {
         await this.sync();
       } catch (error) {

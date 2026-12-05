@@ -223,6 +223,12 @@ export class Shell {
     return this.options.openEditor(path, content);
   }
 
+  /** Ask the user one line of input; null when cancelled or no TTY prompt is wired. */
+  async ask(label: string): Promise<string | null> {
+    if (!this.options.promptInput) return null;
+    return this.options.promptInput(label);
+  }
+
   atlas(): Atlas {
     if (!this.atlasInstance) {
       this.atlasInstance = new Atlas((line, level) => {

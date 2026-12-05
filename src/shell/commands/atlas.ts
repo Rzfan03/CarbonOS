@@ -28,6 +28,7 @@ const HELP = [
   "  doctor                    diagnose registry, index, DB, and git",
   "",
   "install is transactional: verify sha256 → extract to /apps/<id>/<version> → commit the DB.",
+  "install shows an apt-style preview (dependencies, sizes) and asks [Y/n]; pass --yes to skip.",
   "ranges accept exact versions, ^1.2.0, ~1.2.0, >=1.0.0, and *.",
 ].join("\n");
 
@@ -181,9 +182,64 @@ export const atlasCommands: CommandSpec[] = [
 
         case "install": {
           const { flags, args } = parseArgs(rest);
-          if (args.length === 0) throw new CommandError("usage: atlas install <id[@range]…> [--offline]", 2);
-          ctx.dim(`resolving ${args.join(", ")}`);
-          const result = await atlas.install(args, { offline: flags.has("offline") });
+          if (args.length === 0) throw new CommandError("usage: atlas install <id[@range]…> [--offline] [--yes]", 2);
+          const offline = flags.has("offline");
+          const assumeYes = flags.has("y") || flags.has("yes");
+          ctx.write("Reading package lists... Done");
+          ctx.write("Building dependency tree");
+          const plan = await atlas.plan(args, { offline });
+          for (const skipped of plan.skipped) ctx.dim(skipped);
+          if (plan.install.length === 0 && plan.upgrade.length === 0) {
+            ctx.ok("nothing to do");
+            return;
+          }
+          const wrapIds = (ids: string[]): string[] => {
+            const lines: string[] = [];
+            let line = "  ";
+            for (const id of ids) {
+              if (line.length + id.length + 1 > 78) {
+                lines.push(line.trimEnd());
+                line = "  ";
+              }
+              line += `${id} `;
+            }
+            if (line.trim()) lines.push(line.trimEnd());
+            return lines;
+          };
+          const additional = plan.dependencies.filter((pkg) =>
+            plan.install.some((other) => other.id === pkg.id && other.version === pkg.version),
+          );
+          const fresh = plan.install.filter(
+            (pkg) => !plan.dependencies.some((dep) => dep.id === pkg.id && dep.version === pkg.version),
+          );
+          if (additional.length > 0) {
+            ctx.write("The following additional packages will be installed:");
+            for (const line of wrapIds(additional.map((pkg) => pkg.id))) ctx.write(line);
+          }
+          if (fresh.length > 0) {
+            ctx.write("The following NEW packages will be installed:");
+            for (const line of wrapIds(fresh.map((pkg) => pkg.id))) ctx.write(line);
+          }
+          if (plan.upgrade.length > 0) {
+            ctx.write("The following packages will be upgraded:");
+            for (const line of wrapIds(plan.upgrade.map((pkg) => pkg.id))) ctx.write(line);
+          }
+          ctx.write(
+            `${plan.upgrade.length} upgraded, ${plan.install.length} newly installed, 0 to remove.`,
+          );
+          ctx.write(`Need to get ${formatBytes(plan.downloadBytes)} of archives.`);
+          ctx.write(
+            `After this operation, ${plan.diskBytes < 0 ? "-" : ""}${formatBytes(Math.abs(plan.diskBytes))} of additional disk space will be used.`,
+          );
+          if (!assumeYes) {
+            const answer = await ctx.shell.ask("Do you want to continue? [Y/n]");
+            const normalized = (answer ?? "").trim().toLowerCase();
+            if (normalized !== "" && normalized !== "y" && normalized !== "yes") {
+              ctx.warn("Abort.");
+              return 1;
+            }
+          }
+          const result = await atlas.install(args, { offline, skipSync: true });
           for (const skipped of result.skipped) ctx.dim(skipped);
           if (result.installed.length === 0) {
             ctx.ok("nothing to do");

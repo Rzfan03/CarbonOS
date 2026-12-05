@@ -125,6 +125,21 @@ describe("Shell command resolution", () => {
     expect(shell.shellName).toBe("tcsh");
     expect(shell.env.SHELL).toBe("/bin/tcsh");
   });
+
+  it("ask delegates to promptInput and defaults to null without one", async () => {
+    expect(await makeShell().ask("Continue? [Y/n]")).toBeNull();
+    const shell = new Shell({
+      hostname: "test",
+      user: "cosmos",
+      mode: "normal",
+      spacenite: {} as ShellOptions["spacenite"],
+      clearScreen: () => undefined,
+      endSession: () => undefined,
+      openEditor: async () => null,
+      promptInput: async (label) => (label.includes("[Y/n]") ? "y" : null),
+    });
+    expect(await shell.ask("Continue? [Y/n]")).toBe("y");
+  });
 });
 
 afterEach(() => {

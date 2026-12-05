@@ -1,14 +1,23 @@
 // @vitest-environment node
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("../../lib/bridge", () => ({
+  kernel: {
+    read: vi.fn(async () => ""),
+    writeAtomic: vi.fn(async () => undefined),
+  },
+}));
+
+import { kernel } from "../../lib/bridge";
 import {
-  BOOTLOADERS,
+  BOOTLOADER_PREF_PATH,
+  BOOTLOADER_STYLES,
   bootloaderCommands,
-  findBootloader,
-  renderBootloader,
+  isBootloaderStyle,
 } from "./bootloader";
 import type { CommandContext } from "../types";
 
-function fakeContext(argv: string[]): { ctx: CommandContext; out: string[] } {
+function fakeContext(argv: string[], installed: boolean): { ctx: CommandContext; out: string[] } {
   const out: string[] = [];
   const ctx = {
     argv,
@@ -17,6 +26,13 @@ function fakeContext(argv: string[]): { ctx: CommandContext; out: string[] } {
     warn: (text: string) => out.push(text),
     ok: (text: string) => out.push(text),
     dim: (text: string) => out.push(text),
+    atlas: () => ({
+      installed: async () => ({
+        schema: 1,
+        updatedAt: "",
+        packages: installed ? { "com.cosmos.bootloader.limine": {} } : {},
+      }),
+    }),
   } as unknown as CommandContext;
   return { ctx, out };
 }
@@ -24,44 +40,37 @@ function fakeContext(argv: string[]): { ctx: CommandContext; out: string[] } {
 describe("sys bootloader", () => {
   const spec = bootloaderCommands[0]!;
 
-  it("lists all five bootloaders with upstream repos", () => {
-    expect(BOOTLOADERS.map((b) => b.name)).toEqual([
-      "grub2",
-      "systemd-boot",
-      "refind",
-      "limine",
-      "efi-stub",
-    ]);
-    for (const b of BOOTLOADERS) expect(b.repo).toMatch(/^https?:\/\//);
-    expect(findBootloader("GRUB2")?.upstream).toContain("GRUB");
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(kernel.read).mockImplementation(async () => "");
+    vi.mocked(kernel.writeAtomic).mockImplementation(async () => 0);
   });
 
-  it("renders the GRUB menu 1:1 (header, box, help text)", () => {
-    const lines = renderBootloader("grub2")!;
-    const text = lines.join("\n");
-    expect(text).toContain("GRUB version 2.12");
-    expect(text).toContain("*Cosmos");
-    expect(text).toContain("UEFI Firmware Settings");
-    expect(text).toContain("Use the ▲ and ▼ keys");
-    expect(text).toContain("ESC to return previous menu");
+  it("knows every style including the space default", () => {
+    expect(BOOTLOADER_STYLES).toEqual(["space", "grub2", "systemd-boot", "refind", "limine", "efi-stub"]);
+    expect(isBootloaderStyle("limine")).toBe(true);
+    expect(isBootloaderStyle("unknown")).toBe(false);
   });
 
-  it("renders limine countdown and systemd-boot firmware entry", () => {
-    expect(renderBootloader("limine")!.join("\n")).toContain(
-      "press any key to stop the countdown",
-    );
-    expect(renderBootloader("systemd-boot")!.join("\n")).toContain(
-      "Reboot Into Firmware Interface",
-    );
-    expect(renderBootloader("efi-stub")!.join("\n")).toContain("no boot menu");
-    expect(renderBootloader("unknown")).toBeNull();
-  });
-
-  it("show prints the menu plus upstream reference", async () => {
-    const { ctx, out } = fakeContext(["show", "grub2"]);
+  it("set persists the choice and hints when the package is missing", async () => {
+    const { ctx, out } = fakeContext(["set", "limine"], false);
     await spec.run(ctx);
+    expect(vi.mocked(kernel.writeAtomic)).toHaveBeenCalledWith(BOOTLOADER_PREF_PATH, "limine\n");
     const text = out.join("\n");
-    expect(text).toContain("GRUB version 2.12");
-    expect(text).toContain("savannah.gnu.org");
+    expect(text).toContain("bootloader limine");
+    expect(text).toContain("atlas install limine");
+  });
+
+  it("set rejects unknown styles without writing", async () => {
+    const { ctx } = fakeContext(["set", "unknown"], false);
+    await expect(spec.run(ctx)).rejects.toThrow(/unknown bootloader style/);
+    expect(vi.mocked(kernel.writeAtomic)).not.toHaveBeenCalled();
+  });
+
+  it("current reads the persisted preference", async () => {
+    vi.mocked(kernel.read).mockImplementation(async () => "refind\n");
+    const { ctx, out } = fakeContext(["current"], false);
+    await spec.run(ctx);
+    expect(out.join("\n")).toContain("refind");
   });
 });

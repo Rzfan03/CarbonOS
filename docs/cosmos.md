@@ -53,13 +53,15 @@ dijaga test di `src/shell/commands/sys.test.ts`.
 
 ## Bootloader
 
-SpaceBootLoader sendiri bergaya GRUB. Lima boot manager upstream tersedia
-sebagai paket Atlas `com.cosmos.bootloader.*` (repo
+SpaceBootLoader sendiri bergaya GRUB secara default. Lima boot manager
+upstream tersedia sebagai paket Atlas `com.cosmos.bootloader.*` (repo
 `cosmos-env/cosmos-{grub2,systemd-boot,refind,limine,efi-stub}`, kind tool,
-topics `bootloader atlas-tool`): `bootloader show <name>` me-render menu
-tiap-tiap gayanya 1:1 dari screenshot kanoniknya (Wikimedia Commons;
-efi-stub memang tidak punya menu), dengan repo resmi + template config
-upstream (`.config/`) di tiap paket.
+topics `bootloader atlas-tool`). Gayanya diganti dengan
+`bootloader set <name>` — persisten di `/home/cosmos/.cosmos-bootloader`
+dan diterapkan SpaceBootLoader pada kunjungan berikutnya, meniru menu
+upstream-nya 1:1 dari screenshot kanonik (Wikimedia Commons; efi-stub
+memang tidak punya menu). Template config upstream (`.config/`) ada di
+tiap paket.
 
 ## Shell
 
