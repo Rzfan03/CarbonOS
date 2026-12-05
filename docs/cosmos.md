@@ -51,6 +51,16 @@ dijaga test di `src/shell/commands/sys.test.ts`.
   paket/repo terpisah, bukan default: TTY adalah tampilan akhir Cosmos
   sampai user menginstallnya lewat Atlas.
 
+## Bootloader
+
+SpaceBootLoader sendiri bergaya GRUB. Lima boot manager upstream tersedia
+sebagai paket Atlas `com.cosmos.bootloader.*` (repo
+`cosmos-env/cosmos-{grub2,systemd-boot,refind,limine,efi-stub}`, kind tool,
+topics `bootloader atlas-tool`): `bootloader show <name>` me-render menu
+tiap-tiap gayanya 1:1 dari screenshot kanoniknya (Wikimedia Commons;
+efi-stub memang tidak punya menu), dengan repo resmi + template config
+upstream (`.config/`) di tiap paket.
+
 ## Shell
 
 Default `zsh` (nama + prompt upstream `%m%#`, dirender `{host}%`). Tiap shell adalah

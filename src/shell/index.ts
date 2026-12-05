@@ -1,4 +1,5 @@
 import { atlasCommands } from "./commands/atlas";
+import { bootloaderCommands } from "./commands/bootloader";
 import { fsCommands } from "./commands/fs";
 import { netCommands } from "./commands/net";
 import { osCommands } from "./commands/os";
@@ -15,6 +16,7 @@ export function registerAll(shell: Shell): void {
     ...textCommands,
     ...packCommands,
     ...sysCommands,
+    ...bootloaderCommands,
     ...userCommands,
     ...permCommands,
     ...netCommands,
