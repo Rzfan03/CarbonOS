@@ -1,0 +1,8 @@
+CarbonOS live (TTY)
+You are logged in as root on the live system. Nothing here is persistent.
+
+Network: Ethernet/WLAN via DHCP should work automatically.
+  Wi-Fi: use iwctl   (e.g. iwctl station wlan0 connect <SSID>)
+
+CarbonOS is Arch-based. This live medium boots to a TTY by design;
+a desktop environment is an optional install, not bundled.

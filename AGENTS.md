@@ -19,20 +19,24 @@ Riwayat singkat supaya tidak salah konteks:
 
 ## Status saat ini (fakta, bukan rencana)
 
-- Repo saat ini **hanya berisi file ini** (`AGENTS.md`). Tidak ada
-  kode, profil ISO, workflow, maupun artefak apa pun.
-- **Belum ada:** direktori profil `iso/`, `.github/workflows/`,
-  Makefile, PKGBUILD, installer, test suite, ISO.
+- Repo berisi file ini, profil `iso/` (turunan profil `releng`
+  upstream, dikurasi untuk CarbonOS), workflow
+  `.github/workflows/build-iso.yml`, dan `.gitignore`. Artefak ISO
+  dihasilkan CI sebagai artifact, tidak disimpan di repo.
+- **Belum ada:** installer, PKGBUILD, test suite, DE, paket kustom.
+  Kernel di ISO saat ini baru `linux-lts` — kernel gaming kedua
+  adalah milestone berikutnya, belum masuk profil.
 - Jangan mengarang perintah yang belum ada (`make iso`,
   `npm run build`, dll. tidak berlaku — itu sisa proyek lama).
-- Perintah build yang **direncanakan**, begitu profilnya dibuat:
+- Perintah build (lokal butuh Arch Linux + `archiso` terinstall):
 
   ```bash
-  mkarchiso -v -r -w /tmp/archiso-tmp -o out/ iso/   # iso/ belum ada
+  sudo mkarchiso -v -r -w /tmp/archiso-tmp -o out/ iso/
   ```
 
-  Saat entrypoint pertama benar-benar dibuat, tulis perintah
-  persisnya di file ini pada commit yang sama.
+  CI menjalankan build yang sama di container
+  `archlinux/archlinux` (privileged) pada push ke `main`,
+  dilanjutkan smoke-boot QEMU.
 
 ## Keputusan terkunci (jangan diubah tanpa user)
 
@@ -79,10 +83,10 @@ Batasannya: kernel space (Ring 0) memegang hardware; user space
 aplikasi user space — ia tidak pernah menyentuh Ring 0, dan tidak
 pernah menjalankan bootloader/kernel/init sebagai "window".
 
-## Cara repo akan dibangun (target layout)
+## Layout repo
 
 Profil `archiso` turunan `releng` dari ArchWiki adalah struktur
-resminya; file-file ini yang akan jadi sumber kebenaran:
+resminya; file-file berikut sumber kebenarannya:
 
 - `iso/packages.x86_64` — satu paket per baris; daftar inilah yang
   menentukan isi dan ukuran ISO. Tambah paket = tambah baris.

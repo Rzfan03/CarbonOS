@@ -1,0 +1,7 @@
+NAME="CarbonOS"
+PRETTY_NAME="CarbonOS"
+ID=carbonos
+ID_LIKE=arch
+BUILD_ID=rolling
+HOME_URL="https://github.com/Rzfan03/CarbonOS"
+LOGO=carbonos

@@ -1,0 +1,4 @@
+/out/
+/work/
+*.iso
+*.sha256sums

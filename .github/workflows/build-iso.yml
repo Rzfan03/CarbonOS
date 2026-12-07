@@ -1,0 +1,80 @@
+name: Build CarbonOS ISO
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: build-iso-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ISO (archiso)
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux/archlinux:latest
+      options: --privileged
+    steps:
+      - name: Install git and archiso
+        run: pacman -Syu --noconfirm git archiso
+
+      - uses: actions/checkout@v4
+
+      - name: Build ISO
+        run: |
+          export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+          mkarchiso -v -r -w "${RUNNER_TEMP:-/tmp}/archiso-work" -o out iso
+
+      - name: Checksums
+        run: |
+          cd out
+          sha256sum ./*.iso > sha256sums.txt
+          ls -lh
+          cat sha256sums.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: carbonos-iso
+          path: out/
+          retention-days: 14
+          if-no-files-found: error
+
+  smoke:
+    name: Boot test (QEMU, UEFI, serial)
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: carbonos-iso
+          path: iso-out
+
+      - name: Install QEMU and OVMF
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf
+
+      - name: Boot ISO and require a login prompt on serial console
+        run: |
+          set -u
+          ISO="$(ls iso-out/*.iso | head -n 1)"
+          echo "ISO: $ISO"
+          CODE="$(ls /usr/share/OVMF/OVMF_CODE_4M.fd /usr/share/OVMF/OVMF_CODE.fd 2>/dev/null | head -n 1)"
+          VARS_SRC="$(ls /usr/share/OVMF/OVMF_VARS_4M.fd /usr/share/OVMF/OVMF_VARS.fd 2>/dev/null | head -n 1)"
+          cp "$VARS_SRC" /tmp/ovmf-vars.fd
+          timeout 240 qemu-system-x86_64 \
+            -m 2048 -smp 2 -cpu max \
+            -drive if=pflash,format=raw,readonly=on,file="$CODE" \
+            -drive if=pflash,format=raw,file=/tmp/ovmf-vars.fd \
+            -cdrom "$ISO" -boot order=d \
+            -display none -serial file:serial.log -monitor none \
+            -netdev user,id=net0 -device e1000,netdev=net0 \
+            || true
+          echo "--- serial.log (tail) ---"
+          tail -n 80 serial.log || true
+          grep -Eq "login:|root@carbonos" serial.log
