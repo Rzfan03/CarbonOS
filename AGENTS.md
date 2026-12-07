@@ -2,7 +2,7 @@
 
 CarbonOS adalah OS Linux asli yang bisa di-boot (bukan simulasi web).
 Namanya dari carbon yang ringan — selaras target performa project ini.
-Repo GitHub saat ini masih `Rzfan03/Cosmos` (slug belum diganti).
+Repo GitHub: `Rzfan03/CarbonOS`.
 Mulai dari nol: prototipe Tauri/web lama
 (`src-tauri/`, `registry-src/`, simulasi DE) dibuang — jangan dihidupkan
 lagi kecuali user meminta eksplisit. Aturan lapisannya tetap relevan:
