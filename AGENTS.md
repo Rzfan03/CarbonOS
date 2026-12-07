@@ -1,128 +1,164 @@
 # CarbonOS — AGENTS.md
 
-CarbonOS adalah OS Linux asli yang bisa di-boot (bukan simulasi web).
-Namanya dari carbon yang ringan — selaras target performa project ini.
-Repo GitHub: `Rzfan03/CarbonOS`.
-Mulai dari nol: prototipe Tauri/web lama
-(`src-tauri/`, `registry-src/`, simulasi DE) dibuang — jangan dihidupkan
-lagi kecuali user meminta eksplisit. Aturan lapisannya tetap relevan:
-bootloader/kernel/init bukan aplikasi DE.
+## Konteks 30 detik (baca ini dulu)
 
-## Keputusan terkunci
+CarbonOS adalah OS Linux asli yang bisa di-boot, dibangun di atas
+**Arch Linux x86_64**. Namanya dari *carbon* yang ringan — selaras
+dengan tujuan project ini: **cepat dan stabil untuk daily driver
+sekaligus gaming**. Repo GitHub: `Rzfan03/CarbonOS`, branch `main`.
+
+Riwayat singkat supaya tidak salah konteks:
+
+- Nama awal project ini **Cosmos**, dan prototipe pertamanya adalah
+  OS simulasi berbasis web (Tauri + SolidJS + Rust). Prototipe itu
+  **sudah dihapus total** dari repo; jangan dihidupkan lagi kecuali
+  user meminta eksplisit. Satu aturan lamanya tetap berlaku:
+  bootloader, kernel, dan init **bukan** aplikasi desktop.
+- Yang dibangun sekarang adalah OS Linux sungguhan, bukan simulasi:
+  ISO yang di-boot mesin/VM, dengan kernel Linux asli.
+
+## Status saat ini (fakta, bukan rencana)
+
+- Repo saat ini **hanya berisi file ini** (`AGENTS.md`). Tidak ada
+  kode, profil ISO, workflow, maupun artefak apa pun.
+- **Belum ada:** direktori profil `iso/`, `.github/workflows/`,
+  Makefile, PKGBUILD, installer, test suite, ISO.
+- Jangan mengarang perintah yang belum ada (`make iso`,
+  `npm run build`, dll. tidak berlaku — itu sisa proyek lama).
+- Perintah build yang **direncanakan**, begitu profilnya dibuat:
+
+  ```bash
+  mkarchiso -v -r -w /tmp/archiso-tmp -o out/ iso/   # iso/ belum ada
+  ```
+
+  Saat entrypoint pertama benar-benar dibuat, tulis perintah
+  persisnya di file ini pada commit yang sama.
+
+## Keputusan terkunci (jangan diubah tanpa user)
 
 | Hal | Keputusan |
 |---|---|
 | Base | Arch Linux, x86_64, profil `archiso` turunan `releng` |
-| Tujuan | Cepat + stabil di hardware nyata; daily driver dan gaming |
-| Boot pertama | Berakhir di TTY/login. DE opsional, diinstall belakangan |
-| Kernel | Dua pilihan di bootloader: LTS (default harian) + satu kernel gaming |
-| Build | GitHub Actions; hasil rilis = ISO + `sha256` + daftar paket |
-| Init | systemd (bawaan Arch). Jangan bikin init sendiri |
+| Tujuan | Performa + stabilitas hardware; daily driver dan gaming |
+| Boot pertama | Berakhir di TTY/login. DE bersifat opsional, diinstall belakangan |
+| Kernel | Dua pilihan di bootloader: LTS (default harian) + satu kernel gaming (opt-in) |
+| Init | systemd bawaan Arch. Jangan membuat init system sendiri |
+| Build | GitHub Actions; artefak rilis = ISO + `sha256` + daftar paket |
 
-Kernel gaming Zen vs CachyOS **belum** dipilih: putuskan dengan
-benchmark boot + game nyata, catat di `docs/` (ADR), lalu kunci di sini.
-Jangan klaim "lebih cepat" tanpa data fps/1% low dari mesin uji.
+## Belum diputuskan (jangan dikunci sendiri)
 
-## Belum ada — jangan diasumsikan
+Keputusan di bawah ini sengaja **belum** dipilih. Jangan mengklaim
+salah satunya sudah final; putuskan dengan bukti, catat sebagai ADR
+di `docs/`, lalu pindahkan ke tabel keputusan di atas.
 
-Repo masih kosong: belum ada profil archiso, workflow, Makefile,
-PKGBUILD, installer, atau test. Jangan mengarang perintah (`make iso`,
-`npm run build`, dsb. dari proyek lama sudah tidak berlaku).
+- **Kernel gaming:** `linux-zen` vs CachyOS — pilih lewat benchmark
+  boot + game nyata. Tanpa data fps/1% low, jangan klaim "lebih cepat".
+- **Bootloader:** GRUB vs systemd-boot — pilih satu, kunci di ADR.
+- **Installer:** Calamares vs skrip instalasi kustom — belum dipilih.
+  Live ISO yang bisa boot ≠ sistem terinstall yang benar; keduanya
+  harus diuji terpisah.
+- **Secure Boot:** hanya bila bootloader/kernel/module ditandatangani.
+  ISO yang tidak menandatangani apa pun harus dinyatakan begitu,
+  bukan diklaim aman.
+- **Desktop environment:** belum ada di ISO. KDE Plasma kandidat
+  utama, tapi nanti — sebagai paket opsional, bukan bawaan.
 
-Perintah build yang direncanakan, begitu profilnya dibuat:
+## Peta sistem target
 
-```bash
-mkarchiso -v -r -w /tmp/archiso-tmp -o out/ iso/   # iso/ = profil, belum ada
+```text
+UEFI firmware
+  → bootloader (GRUB / systemd-boot)        [habis sebelum kernel jalan]
+  → kernel: linux-lts (default) | kernel gaming (opt-in)   [Ring 0]
+  → init: systemd (PID 1)
+  → TTY/login + shell                        [user space]
+  → (opsional) display server + DE           [user space]
 ```
 
-Saat entrypoint pertama benar-benar dibuat, tulis perintah persisnya
-di file ini pada commit yang sama.
+Batasannya: kernel space (Ring 0) memegang hardware; user space
+(Ring 3) hanya meminta layanan lewat syscall/DBus. DE adalah kumpulan
+aplikasi user space — ia tidak pernah menyentuh Ring 0, dan tidak
+pernah menjalankan bootloader/kernel/init sebagai "window".
 
-## Struktur profil archiso (target)
+## Cara repo akan dibangun (target layout)
 
-- `iso/packages.x86_64` — satu paket per baris; ini daftar paket live
-  system sekaligus sumber kebenaran ukuran ISO. Tambah paket = tambah
-  baris, bukan script install terpisah.
+Profil `archiso` turunan `releng` dari ArchWiki adalah struktur
+resminya; file-file ini yang akan jadi sumber kebenaran:
+
+- `iso/packages.x86_64` — satu paket per baris; daftar inilah yang
+  menentukan isi dan ukuran ISO. Tambah paket = tambah baris.
 - `iso/airootfs/` — isi `/` live system; file di sini menimpa file paket.
-- `iso/profiledef.sh` — `file_permissions` wajib benar untuk `/root`,
-  `.ssh`, dan path sensitif lain (default `644` terlalu terbuka).
-- `iso/pacman.conf` — hanya untuk build, bukan yang dipakai live system.
-  Repo kustom ditaruh di atas repo Arch; `multilib` perlu untuk gaming.
-- Multi-kernel didukung archiso: semua `vmlinuz-*`/`initramfs-*.img`
-  masuk ISO dan FAT image UEFI — buat entry bootloader untuk keduanya.
+- `iso/profiledef.sh` — `file_permissions` wajib benar untuk
+  `/root`, `.ssh`, dan path sensitif lain (default `644` terlalu terbuka).
+- `iso/pacman.conf` — hanya dipakai saat build, bukan untuk live
+  system. Repo kustom ditaruh di atas repo Arch; `multilib` wajib
+  untuk jalur gaming (pustaka 32-bit).
+- Multi-kernel didukung archiso: semua `vmlinuz-*` dan
+  `initramfs-*.img` masuk ISO dan FAT image UEFI — buatkan entri
+  bootloader untuk kedua kernel.
 - Naikkan `cow_spacesize=` di konfigurasi bootloader bila live system
-  sesak (default 256 MiB); install dari live media cepat penuh.
+  sesak (default hanya 256 MiB; install dari live media cepat penuh).
 
-## Build di GitHub Actions
+## Build & rilis di GitHub Actions
 
-- Arch itu rolling: ISO hari ini ≠ besok. Pin perilaku lewat daftar
-  paket + tanggal mirror, dan rekam versi paket di catatan rilis.
-  Update paket besar (kernel/Mesa) adalah perubahan yang diuji,
+- **Arch itu rolling:** ISO hari ini ≠ ISO besok. Pin perilaku lewat
+  daftar paket + tanggal mirror, dan rekam versi paket di catatan
+  rilis. Update besar (kernel/Mesa) adalah perubahan yang diuji,
   bukan kejutan otomatis.
-- `mkarchiso` butuh root, loop device, dan mount. **Uji kemampuan
-  runner dulu** — jangan asumsikan `ubuntu-latest` biasa bisa.
-  Jika tidak bisa, pakai runner VM/self-hosted; jangan pura-pura build
-  berhasil hanya karena workflow hijau tanpa ISO.
-- Jangan `rm -rf` work dir build yang terinterupsi sebelum memeriksa
-  `findmnt` — mount bind di dalamnya bisa menghapus data host.
-- Secret (kunci signing ISO/paket) hanya di GitHub Secrets/environment,
-  tidak pernah di repo. ISO unsigned tetap boleh untuk pengujian QEMU.
-- Cache: work dir `/tmp` di tmpfs mempercepat build; artefak antar-run
+- **`mkarchiso` butuh root, loop device, dan mount** — uji kemampuan
+  runner sungguhan dulu; jangan asumsikan runner `ubuntu-latest`
+  biasa bisa. Bila tidak bisa, pakai runner VM/self-hosted.
+  Workflow hijau tanpa ISO yang ter-boot bukan bukti build berhasil.
+- **Gotcha:** jangan `rm -rf` work dir build yang terinterupsi
+  sebelum memeriksa `findmnt` — mount bind di dalamnya bisa
+  menghapus data host.
+- Secret (kunci signing ISO/paket) hanya di GitHub Secrets/
+  environment, tidak pernah di repo. ISO unsigned tetap sah untuk
+  pengujian QEMU.
+- Work dir di `/tmp` (tmpfs) mempercepat build. Artefak antar-run
   hanya untuk hasil akhir, bukan jalan pintas melewati verifikasi.
 
-## Lapisan & batasan
+## Aturan performa, gaming & stabilitas
 
-UEFI → bootloader (GRUB/systemd-boot; pilih satu, kunci di ADR) →
-kernel LTS/gaming → systemd → TTY/getty + shell → (opsional) display
-server + DE. DE hanya boleh aplikasi user-space; ia meminta layanan ke
-kernel lewat syscall/DBus, tidak pernah menyentuh Ring 0.
-
-- Boot default = kernel LTS. Kernel gaming adalah pilihan opt-in.
-- Kedua kernel butuh headers + DKMS (mis. modul NVIDIA) — kernel baru
+- **Ukur dulu, tweak belakangan:** bandingkan fps + 1% low sebelum
+  dan sesudah di game/skenario yang sama. Tanpa angka, perubahan
+  belum terbukti — bukan "optimasi".
+- Yang biasanya menentukan performa gaming: kernel/Mesa/driver
+  terbaru **yang teruji**, Vulkan + `multilib`, Gamescope, GameMode,
+  MangoHud. Jadikan itu profil opsional (`carbonos-gaming`), bukan
+  bawaan ISO TTY — bawaan yang gemuk memperlambat boot dan update.
+- **Hindari snake oil:** `sysctl` gaming acak dari internet,
+  mematikan layanan systemd membabi buta, `-march=native` global
+  (mengunci ke mesin build, merusak portabilitas dan rolling update).
+- Kedua kernel butuh headers + DKMS (mis. modul NVIDIA). Kernel baru
   yang belum bisa memuat driver GPU dianggap belum selesai.
-- Target filesystem: btrfs + snapshot sebelum update sistem, supaya
-  update kernel/Mesa yang gagal bisa di-rollback. Ini target, belum
-  terimplementasi — uji rollback sebelum mengklaimnya di rilis.
-- Installer belum diputuskan (Calamares vs skrip kustom). Live ISO yang
-  boot ≠ sistem terinstall yang benar; keduanya diuji terpisah.
-- Secure Boot: hanya bila bootloader/kernel/module ditandatangani.
-  Jangan setengah jalan: ISO yang tidak menandatangani apa pun harus
-  dikatakan begitu, bukan diklaim aman.
-
-## Performa & gaming: aturan main
-
-- Ukur dulu, tweak belakangan: bandingkan fps + 1% low sebelum/sesudah
-  di game dan skenario yang sama. Tanpa angka, perubahan dianggap belum
-  terbukti — bukan "optimasi".
-- Yang biasanya menentukan: kernel/Mesa/driver terbaru yang teruji,
-  Vulkan + pustaka 32-bit (`multilib`), Gamescope, GameMode, MangoHud.
-  Jadikan itu profil opsional (`carbonos-gaming`), bukan bawaan ISO TTY
-  yang menggelembungkan ukuran dan waktu boot.
-- Hindari snake oil: `sysctl` gaming acak dari internet, mematikan
-  layanan systemd membabi buta, `-march=native` global (mengunci ke
-  mesin build, merusak portabilitas dan rolling update).
-- Potong modul kernel hanya dengan matriks hardware uji (Intel/AMD GPU,
-  NVIDIA, Wi-Fi, suspend/resume). Stabilitas > hemat beberapa MB.
-- zram boleh, ukurannya dari RAM nyata; jangan gandakan swap btrfs/zram
-  tanpa alasan terukur.
+- Target filesystem: **btrfs + snapshot sebelum update sistem**,
+  supaya update kernel/Mesa yang gagal bisa di-rollback. Status:
+  target, **belum terimplementasi** — uji rollback sungguhan sebelum
+  mengklaimnya di catatan rilis.
+- Potong modul kernel hanya dengan matriks hardware uji (GPU
+  Intel/AMD/NVIDIA, Wi-Fi, suspend/resume). Stabilitas mengalahkan
+  hemat beberapa MB.
+- zram boleh dipakai, ukurannya dari RAM nyata; jangan menggandakan
+  swap btrfs + zram tanpa alasan terukur.
 
 ## Verifikasi sebelum klaim selesai
 
-Belum ada test suite. Gerbang minimum untuk setiap perubahan profil:
+Belum ada test suite. Gerbang minimum untuk setiap perubahan
+profil/CI, sebelum bilang "selesai":
 
 1. `shellcheck` untuk semua script yang dibuat (profil, CI, installer).
 2. Build ISO sukses di CI dari runner bersih, bukan hanya lokal.
 3. Boot UEFI di QEMU (`run_archiso -i <iso>`) sampai prompt TTY,
    untuk **kedua** kernel; `systemctl --failed` kosong.
-4. sha256 ISO diterbitkan bersama artefak; ISO gagal boot = rilis gagal.
-5. Sebelum rilis pertama: install smoke test di VM disk bersih +
-   satu boot ulang dari disk, bukan hanya live boot.
+4. `sha256` ISO diterbitkan bersama artefak. ISO gagal boot = rilis gagal.
+5. Sebelum rilis pertama: smoke test install di VM disk bersih +
+   satu kali boot ulang dari disk, bukan hanya live boot.
 
-## Urutan kerja pertama
+## Langkah kerja berikutnya (urutan yang disarankan)
 
-1. Profil archiso minimal: TTY, network, tool dasar, branding seperlunya.
-2. Workflow GitHub Actions: build ISO + boot QEMU + checksum.
-3. Dua kernel + entri fallback; uji DKMS/GPU di keduanya.
-4. Instalasi nyata disk bersih, lalu snapshot/rollback btrfs.
-5. Profil gaming opsional, baru DE opsional (KDE Plasma kandidat utama)
-   sebagai paket, bukan bawaan.
+1. Profil `archiso` minimal: TTY, network, tool dasar, branding seperlunya.
+2. Workflow GitHub Actions: build ISO + boot test QEMU + checksum.
+3. Dua kernel + entri fallback di bootloader; uji DKMS/GPU di keduanya.
+4. Instalasi nyata ke disk bersih, lalu snapshot/rollback btrfs.
+5. Baru sesudah itu: profil `carbonos-gaming` opsional, lalu DE
+   opsional sebagai paket — bukan bawaan ISO.
