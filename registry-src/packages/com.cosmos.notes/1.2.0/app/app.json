@@ -1,7 +1,0 @@
-{
-  "id": "com.cosmos.notes",
-  "name": "Notes",
-  "version": "1.2.0",
-  "entry": "index.html",
-  "permissions": ["storage:notes"]
-}
