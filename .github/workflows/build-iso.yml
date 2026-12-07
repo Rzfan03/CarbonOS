@@ -27,6 +27,7 @@ jobs:
 
       - name: Build ISO
         run: |
+          git config --global --add safe.directory "${GITHUB_WORKSPACE:-$PWD}"
           export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
           mkarchiso -v -r -w "${RUNNER_TEMP:-/tmp}/archiso-work" -o out iso
 
